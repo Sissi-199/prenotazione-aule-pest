@@ -1,0 +1,23 @@
+{
+    "name": "corso-ai/prenotazione-aule",
+    "description": "Lezione 3. Prenotazione delle aule e test con Pest.",
+    "type": "project",
+    "require": {
+        "php": "^8.3"
+    },
+    "require-dev": {
+        "pestphp/pest": "^4.7"
+    },
+    "scripts": {
+        "test": "pest"
+    },
+    "config": {
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        },
+        "platform": {
+            "php": "8.3.0"
+        },
+        "sort-packages": true
+    }
+}
