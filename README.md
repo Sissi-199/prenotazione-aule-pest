@@ -11,14 +11,37 @@ Alla fine i test del Red Team vengono eseguiti sul programma del Blue Team.
 
 ## Per iniziare
 
-1. Scegliete il team. Potete lavorare da soli o in coppia.
-2. Aprite il terminale in questa cartella ed eseguite i test:
+Scegliete il team: potete lavorare da soli o in coppia. Poi scegliete una delle due strade. Il progetto è lo stesso: se una non funziona, usate l’altra.
+
+### Nel browser, con Codespaces
+
+Non si installa nulla. Serve solo un account GitHub.
+
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/gtoto007/prenotazione-aule-pest?quickstart=1)
+
+1. Premete il pulsante qui sopra, poi «Create new codespace».
+2. Se compare la domanda sulla fiducia nella cartella, premete «Trust Folder & Continue».
+3. Nel terminale in basso eseguite i test:
 
 ```bash
 php vendor/bin/pest
 ```
 
-Serve PHP 8.3 o successivo. Pest e le altre dipendenze sono già inclusi.
+Se chiudete e tornate più tardi, premete di nuovo il pulsante e scegliete «Resume this codespace»: ritrovate il vostro lavoro.
+
+### Sul vostro computer, con lo ZIP
+
+1. Installate [PHP 8.3 o successivo](https://www.php.net/downloads.php). Per controllare la versione: `php -v`.
+2. Scaricate [lo ZIP del progetto](https://github.com/gtoto007/prenotazione-aule-pest/archive/refs/heads/main.zip) ed estraetelo.
+3. Aprite il terminale nella cartella estratta ed eseguite i test:
+
+```bash
+php vendor/bin/pest
+```
+
+Pest e le altre dipendenze sono già inclusi.
+
+### Uso dell’AI
 
 Siete liberi di usare l’AI come preferite. Se una regola non è chiara, chiedete a chi conduce la lezione: la risposta vale per entrambi i team.
 
@@ -102,6 +125,16 @@ Per eseguire un solo test indicate una parte del titolo, per esempio `php vendor
 I tre test di esempio e il file del programma.
 
 ## Consegna
+
+### Se avete usato Codespaces: un link
+
+1. Nell’editor aprite «Source Control», scrivete un messaggio e premete «Commit». Se chiede di includere tutte le modifiche, rispondete «Yes».
+2. Premete «Sync Changes». GitHub crea nel vostro account una copia del progetto con il vostro lavoro.
+3. Consegnate su Classroom il link della copia: `https://github.com/VOSTRO-NOME/prenotazione-aule-pest`.
+
+Non consegnate il link che finisce con `github.dev`: è il vostro ambiente personale e potete aprirlo solo voi.
+
+### Se avete usato lo ZIP: un file
 
 Caricate su Classroom solo il file del vostro team, senza rinominarlo:
 
