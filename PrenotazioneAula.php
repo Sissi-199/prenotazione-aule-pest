@@ -52,15 +52,111 @@ class PrenotazioneAula
         string $oraFine,
         int $numeroStudenti
     ): int {
-        // TODO 1. Controlla la richiesta e, se valida, registrala in memoria.
-        return 0;
+        // 1. Controllo esistenza del docente
+        if (!isset($this->docenti[$idDocente])) {
+            return 0;
+        }
+
+        // 2. Controllo esistenza dell'aula
+        if (!isset($this->aule[$idAula])) {
+            return 0;
+        }
+
+        // 3. Controllo numero di studenti
+        if ($numeroStudenti <= 0) {
+            return 0;
+        }
+
+        // 4. Controllo capienza dell'aula
+        if ($numeroStudenti > $this->aule[$idAula]['capienza']) {
+            return 0;
+        }
+
+        // 5. Controllo limite massimo di prenotazioni
+        if (count($this->prenotazioni) >= 100) {
+            return 0;
+        }
+
+        // 6. Controllo formato della data AAAA-MM-GG
+        if (!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D', $data)) {
+            return 0;
+        }
+
+        // 7. Controllo esistenza reale della data
+        [$anno, $mese, $giorno] = explode('-', $data);
+
+        if (!checkdate((int)$mese, (int)$giorno, (int)$anno)) {
+            return 0;
+        }
+
+        // 8. Controllo formato e validità degli orari
+        $formatoOra = '/^([01][0-9]|2[0-3]):[0-5][0-9]$/D';
+
+        if (!preg_match($formatoOra, $oraInizio) ||
+            !preg_match($formatoOra, $oraFine)) {
+            return 0;
+        }
+
+        // 9. Controllo ordine degli orari
+        if ($oraInizio >= $oraFine) {
+            return 0;
+        }
+
+        // 10. Controllo delle sovrapposizioni
+        foreach ($this->prenotazioni as $prenotazione) {
+
+            // Consideriamo solo le prenotazioni dello stesso giorno
+            if ($prenotazione['data'] !== $data) {
+                continue;
+            }
+
+            // Verifichiamo se gli orari si sovrappongono
+            $sovrapposte = $oraInizio < $prenotazione['oraFine']
+                        && $oraFine > $prenotazione['oraInizio'];
+
+            // Verifichiamo aula e docente
+            $stessaAula = $idAula === $prenotazione['idAula'];
+            $stessoDocente = $idDocente === $prenotazione['idDocente'];
+
+            // Rifiutiamo la prenotazione in caso di conflitto
+            if ($sovrapposte && ($stessaAula || $stessoDocente)) {
+                return 0;
+            }
+        }
+
+        // 11. Assegnazione dell'ID
+        $id = $this->prossimoId;
+
+        // 12. Salvataggio della prenotazione
+        $this->prenotazioni[$id] = [
+            'idDocente' => $idDocente,
+            'idAula' => $idAula,
+            'data' => $data,
+            'oraInizio' => $oraInizio,
+            'oraFine' => $oraFine,
+            'numeroStudenti' => $numeroStudenti
+        ];
+
+        // 13. Incremento dell'ID per la prossima prenotazione
+        $this->prossimoId++;
+
+        // 14. Restituzione dell'ID della prenotazione
+        return $id;
     }
 
     // Restituisce true se ha cancellato la prenotazione, false se l'ID è assente.
     // Gli ID delle altre prenotazioni restano invariati. Gli ID cancellati restano inutilizzati.
     public function cancellaPrenotazione(int $idPrenotazione): bool
     {
-        // TODO 2. Rimuovi dall'elenco la prenotazione con questo ID.
-        return false;
+        // Controllo se la prenotazione esiste
+        if (!isset($this->prenotazioni[$idPrenotazione])) {
+            return false;
+        }
+
+        // Eliminazione della prenotazione
+        unset($this->prenotazioni[$idPrenotazione]);
+
+        // Conferma della cancellazione
+        return true;
     }
 }

@@ -43,7 +43,6 @@
                 "symfony/filesystem": "^7.4.6 || ^8.0.6"
             },
             "time": "2026-03-29T15:46:14+00:00",
-            "published-time": "2026-03-29T15:46:42+00:00",
             "bin": [
                 "bin/paratest",
                 "bin/paratest_for_phpstorm"
@@ -125,7 +124,6 @@
                 "phpunit/phpunit": "^9"
             },
             "time": "2026-06-07T11:47:49+00:00",
-            "published-time": "2026-06-11T12:12:37+00:00",
             "type": "library",
             "extra": {
                 "phpstan": {
@@ -203,7 +201,6 @@
                 "phpunit/phpunit": "^8.5 || ^9.6 || ^10.5"
             },
             "time": "2026-12-15T11:02:00+00:00",
-            "published-time": "2026-12-15T11:27:50+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -275,7 +272,6 @@
                 "psr/log": "Allows logging deprecations via PSR-3 logger implementation"
             },
             "time": "2026-11-11T10:04:49+00:00",
-            "published-time": "2026-11-11T10:12:24+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -326,7 +322,6 @@
                 "webmozarts/strict-phpunit": "^7.5"
             },
             "time": "2026-12-02T09:50:32+00:00",
-            "published-time": "2026-12-02T09:53:45+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -390,7 +385,6 @@
                 "whoops/soap": "Formats errors as SOAP responses"
             },
             "time": "2026-12-14T00:10:13+00:00",
-            "published-time": "2026-12-14T00:10:49+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -464,7 +458,6 @@
                 "vimeo/psalm": "^4.3 || ^5.0"
             },
             "time": "2025-03-19T14:43:43+00:00",
-            "published-time": "2025-03-19T14:50:06+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -529,7 +522,6 @@
                 "phpunit/phpunit": "^7.5.20 || ^8.5.23 || ^9.5.13"
             },
             "time": "2026-08-11T10:17:44+00:00",
-            "published-time": "2026-08-11T10:29:20+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -589,7 +581,6 @@
                 "phpunit/phpunit": "^9.0"
             },
             "time": "2026-11-28T17:47:43+00:00",
-            "published-time": "2026-11-28T17:48:41+00:00",
             "bin": [
                 "bin/php-parse"
             ],
@@ -660,7 +651,6 @@
                 "sebastian/environment": "^7.2.1 || ^8.1.2 || ^9.3.3"
             },
             "time": "2026-11-10T17:06:52+00:00",
-            "published-time": "2026-11-10T17:23:22+00:00",
             "type": "library",
             "extra": {
                 "laravel": {
@@ -756,7 +746,6 @@
                 "thecodingmachine/phpstan-strict-rules": "^1.0.0"
             },
             "time": "2026-11-07T03:57:16+00:00",
-            "published-time": "2026-11-07T04:01:24+00:00",
             "type": "library",
             "extra": {
                 "laravel": {
@@ -858,7 +847,6 @@
                 "psy/psysh": "^0.12.24"
             },
             "time": "2026-08-03T20:49:44+00:00",
-            "published-time": "2026-08-03T20:50:30+00:00",
             "bin": [
                 "bin/pest"
             ],
@@ -967,7 +955,6 @@
                 "pestphp/pest-dev-tools": "^4.0.0"
             },
             "time": "2025-08-20T12:35:58+00:00",
-            "published-time": "2025-08-20T12:36:18+00:00",
             "type": "composer-plugin",
             "extra": {
                 "class": "Pest\\Plugin\\Manager"
@@ -1037,7 +1024,6 @@
                 "pestphp/pest-dev-tools": "^4.1.0"
             },
             "time": "2026-04-10T17:20:19+00:00",
-            "published-time": "2026-04-10T17:20:32+00:00",
             "type": "library",
             "extra": {
                 "pest": {
@@ -1113,7 +1099,6 @@
                 "pestphp/pest-plugin-type-coverage": "^4.0.0"
             },
             "time": "2025-08-21T20:19:25+00:00",
-            "published-time": "2025-08-21T20:29:53+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -1191,7 +1176,6 @@
                 "pestphp/pest-dev-tools": "^4.0.0"
             },
             "time": "2025-12-08T00:13:17+00:00",
-            "published-time": "2025-12-08T00:14:31+00:00",
             "type": "library",
             "extra": {
                 "pest": {
@@ -1250,7 +1234,6 @@
                 "php": "^7.2 || ^8.0"
             },
             "time": "2024-03-03T12:33:53+00:00",
-            "published-time": "2024-03-03T12:39:44+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -1316,7 +1299,6 @@
                 "php": "^7.2 || ^8.0"
             },
             "time": "2022-02-21T01:04:05+00:00",
-            "published-time": "2022-02-21T01:04:30+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -1376,7 +1358,6 @@
                 "vimeo/psalm": "^4.25"
             },
             "time": "2025-11-10T21:21:55+00:00",
-            "published-time": "2026-09-27T10:14:49+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -1449,7 +1430,6 @@
                 "shipmonk/dead-code-detector": "^0.5.1"
             },
             "time": "2026-03-18T20:49:53+00:00",
-            "published-time": "2026-03-18T20:51:16+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -1514,7 +1494,6 @@
                 "psalm/phar": "^4"
             },
             "time": "2026-09-27T19:32:54+00:00",
-            "published-time": "2026-09-28T18:39:55+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -1575,7 +1554,6 @@
                 "symfony/process": "^5.2"
             },
             "time": "2026-12-03T16:54:54+00:00",
-            "published-time": "2026-12-03T17:01:37+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -1632,7 +1610,6 @@
                 "ext-xdebug": "PHP extension that provides line coverage as well as branch and path coverage"
             },
             "time": "2026-12-16T08:45:55+00:00",
-            "published-time": "2026-12-16T08:50:19+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -1706,7 +1683,6 @@
                 "phpunit/phpunit": "^12.5.33"
             },
             "time": "2026-08-25T14:40:53+00:00",
-            "published-time": "2026-08-25T14:41:57+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -1787,7 +1763,6 @@
                 "ext-pcntl": "*"
             },
             "time": "2025-02-07T04:58:58+00:00",
-            "published-time": "2025-02-07T04:59:09+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -1851,7 +1826,6 @@
                 "phpunit/phpunit": "^12.5.37"
             },
             "time": "2026-10-03T04:51:29+00:00",
-            "published-time": "2026-10-03T04:54:39+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -1927,7 +1901,6 @@
                 "phpunit/phpunit": "^12.0"
             },
             "time": "2025-02-07T04:59:38+00:00",
-            "published-time": "2025-02-07T04:59:52+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -2013,7 +1986,6 @@
                 "staabm/side-effects-detector": "^1.0.5"
             },
             "time": "2026-07-28T13:58:09+00:00",
-            "published-time": "2026-07-28T14:01:28+00:00",
             "bin": [
                 "phpunit"
             ],
@@ -2082,7 +2054,6 @@
                 "php": ">=7.4.0"
             },
             "time": "2021-11-05T16:47:00+00:00",
-            "published-time": "2021-11-05T16:53:27+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -2139,7 +2110,6 @@
                 "php": ">=8.0.0"
             },
             "time": "2024-09-11T13:17:53+00:00",
-            "published-time": "2024-09-11T13:21:14+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -2193,7 +2163,6 @@
                 "php": ">=8.0.0"
             },
             "time": "2021-10-29T13:26:27+00:00",
-            "published-time": "2021-10-29T13:27:19+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -2251,7 +2220,6 @@
                 "phpunit/phpunit": "^12.5.25"
             },
             "time": "2026-05-17T05:29:34+00:00",
-            "published-time": "2026-05-17T05:30:34+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -2331,7 +2299,6 @@
                 "ext-bcmath": "For comparing BcMath\\Number objects"
             },
             "time": "2026-12-14T09:35:54+00:00",
-            "published-time": "2026-12-14T09:40:00+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -2417,7 +2384,6 @@
                 "phpunit/phpunit": "^12.5.48"
             },
             "time": "2026-12-15T13:29:35+00:00",
-            "published-time": "2026-12-15T13:30:36+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -2487,7 +2453,6 @@
                 "symfony/process": "^7.4.17"
             },
             "time": "2026-08-25T15:35:54+00:00",
-            "published-time": "2026-08-25T15:37:16+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -2572,7 +2537,6 @@
                 "ext-posix": "*"
             },
             "time": "2026-05-25T13:40:20+00:00",
-            "published-time": "2026-05-25T13:40:39+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -2651,7 +2615,6 @@
                 "phpunit/phpunit": "^12.5.25"
             },
             "time": "2026-05-20T04:37:17+00:00",
-            "published-time": "2026-05-20T04:37:31+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -2746,7 +2709,6 @@
                 "phpunit/phpunit": "^12.5.28"
             },
             "time": "2026-06-01T15:10:33+00:00",
-            "published-time": "2026-06-01T15:20:45+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -2822,7 +2784,6 @@
                 "phpunit/phpunit": "^12.5.25"
             },
             "time": "2026-05-19T16:22:07+00:00",
-            "published-time": "2026-05-19T16:22:47+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -2897,7 +2858,6 @@
                 "phpunit/phpunit": "^12.0"
             },
             "time": "2025-02-07T04:57:48+00:00",
-            "published-time": "2025-02-07T04:58:08+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -2957,7 +2917,6 @@
                 "phpunit/phpunit": "^12.0"
             },
             "time": "2025-02-07T04:58:17+00:00",
-            "published-time": "2025-02-07T04:58:28+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -3017,7 +2976,6 @@
                 "phpunit/phpunit": "^12.0"
             },
             "time": "2025-08-13T04:44:59+00:00",
-            "published-time": "2025-08-13T04:45:10+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -3097,7 +3055,6 @@
                 "phpunit/phpunit": "^12.5.25"
             },
             "time": "2026-05-20T06:45:45+00:00",
-            "published-time": "2026-05-20T06:50:13+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -3167,7 +3124,6 @@
                 "php": ">=8.3"
             },
             "time": "2026-11-09T06:30:55+00:00",
-            "published-time": "2026-11-09T06:31:20+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -3246,7 +3202,6 @@
                 "tomasvotruba/unused-public": "1.0.0"
             },
             "time": "2024-10-20T05:08:20+00:00",
-            "published-time": "2024-10-20T05:09:39+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -3320,7 +3275,6 @@
                 "symfony/var-dumper": "^6.4|^7.0|^8.0"
             },
             "time": "2026-12-15T12:39:00+00:00",
-            "published-time": "2026-12-16T08:29:45+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -3395,7 +3349,6 @@
                 "php": ">=8.1"
             },
             "time": "2026-09-16T14:15:10+00:00",
-            "published-time": "2026-11-04T11:25:34+00:00",
             "type": "library",
             "extra": {
                 "thanks": {
@@ -3473,7 +3426,6 @@
                 "symfony/filesystem": "^6.4|^7.0|^8.0"
             },
             "time": "2026-12-11T14:29:01+00:00",
-            "published-time": "2026-12-16T08:29:25+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -3548,7 +3500,6 @@
                 "ext-ctype": "For best performance"
             },
             "time": "2026-04-10T16:19:22+00:00",
-            "published-time": "2026-04-26T14:44:50+00:00",
             "type": "library",
             "extra": {
                 "thanks": {
@@ -3632,7 +3583,6 @@
                 "ext-intl": "For best performance"
             },
             "time": "2026-12-05T12:29:26+00:00",
-            "published-time": "2026-12-05T15:40:28+00:00",
             "type": "library",
             "extra": {
                 "thanks": {
@@ -3718,7 +3668,6 @@
                 "ext-intl": "For best performance"
             },
             "time": "2026-09-23T22:02:09+00:00",
-            "published-time": "2026-09-30T10:23:47+00:00",
             "type": "library",
             "extra": {
                 "thanks": {
@@ -3811,7 +3760,6 @@
                 "ext-mbstring": "For best performance"
             },
             "time": "2026-12-05T12:29:41+00:00",
-            "published-time": "2026-12-05T15:40:28+00:00",
             "type": "library",
             "extra": {
                 "thanks": {
@@ -3893,7 +3841,6 @@
                 "php": ">=8.2"
             },
             "time": "2026-12-15T16:27:27+00:00",
-            "published-time": "2026-12-16T08:29:38+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -3967,7 +3914,6 @@
                 "ext-psr": "<1.1|>=2"
             },
             "time": "2026-10-20T17:38:25+00:00",
-            "published-time": "2026-11-04T11:25:33+00:00",
             "type": "library",
             "extra": {
                 "thanks": {
@@ -4068,7 +4014,6 @@
                 "symfony/var-exporter": "^6.4|^7.0|^8.0"
             },
             "time": "2026-12-15T14:11:19+00:00",
-            "published-time": "2026-12-16T08:30:16+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -4156,7 +4101,6 @@
                 "phpstan/phpstan": "^1.10.52"
             },
             "time": "2026-02-17T17:25:14+00:00",
-            "published-time": "2026-02-17T17:26:32+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -4214,7 +4158,6 @@
                 "php": "^8.1"
             },
             "time": "2025-12-08T11:19:18+00:00",
-            "published-time": "2025-12-08T11:19:39+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -4273,7 +4216,6 @@
                 "ext-spl": ""
             },
             "time": "2026-12-09T11:00:09+00:00",
-            "published-time": "2026-12-09T11:00:28+00:00",
             "type": "library",
             "extra": {
                 "psalm": {
