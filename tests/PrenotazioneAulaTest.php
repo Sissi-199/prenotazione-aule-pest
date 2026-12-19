@@ -53,202 +53,114 @@ test('La cancellazione rimuove la prenotazione dal registro', function () {
     expect($registro->elencaPrenotazioni())->toBe([]);
 });
 
-function creaRichiesta(array $modifiche = []): array
+// Red Team. Aggiungete qui un test per ciascun comportamento concordato.
+// 1. Arrange. Create un registro nuovo e preparate la situazione iniziale.
+// 2. Act. Eseguite l'operazione da verificare.
+// 3. Assert. Confrontate il risultato con quello atteso usando expect(...).
+
+function oraRoma(): DateTimeImmutable
+{
+    return new DateTimeImmutable('now', new DateTimeZone('Europe/Rome'));
+}
+
+function richiesta(int $giorni = 1, array $campi = []): array
 {
     return array_replace([
         'idDocente' => 1,
         'idAula' => 1,
-        'data' => date('Y-m-d', strtotime('tomorrow')),
+        'data' => oraRoma()->modify("$giorni days")->format('Y-m-d'),
         'oraInizio' => '10:00',
         'oraFine' => '11:00',
         'numeroStudenti' => 12,
-    ], $modifiche);
+    ], $campi);
 }
 
-test('Salva correttamente tutti i dati della prenotazione', function () {
-    // Arrange
-    $registro = new PrenotazioneAula();
+function verificaRegistro(array $reale, array $atteso): void
+{
+    expect(array_keys($reale))->toBe(array_keys($atteso));
 
-    $dati = creaRichiesta([
+    foreach ($atteso as $id => $dati) {
+        ksort($dati);
+        ksort($reale[$id]);
+
+        expect($reale[$id])->toBe($dati);
+    }
+}
+
+test('Conserva dati, ordine di inserimento e indipendenza dei registri', function () {
+    // Arrange
+    $a = new PrenotazioneAula();
+    $b = new PrenotazioneAula();
+
+    $x = richiesta(3, [
         'idDocente' => 3,
         'idAula' => 2,
-        'oraInizio' => '14:15',
-        'oraFine' => '16:30',
         'numeroStudenti' => 23,
     ]);
 
+    $y = richiesta(2);
+    $z = richiesta();
+
     // Act
-    $id = $registro->prenotaAula(...$dati);
-    $prenotazioni = $registro->elencaPrenotazioni();
+    $ids = [
+        $a->prenotaAula(...$x),
+        $a->prenotaAula(...$y),
+        $a->prenotaAula(...$z),
+    ];
+
+    $prima = $a->elencaPrenotazioni();
+    $vuoto = $b->elencaPrenotazioni();
+
+    $id = $b->prenotaAula(...$x);
+    $ok = $b->cancellaPrenotazione(1);
 
     // Assert
+    expect($ids)->toBe([1, 2, 3]);
+    expect($vuoto)->toBe([]);
     expect($id)->toBe(1);
-    expect($prenotazioni)->toHaveCount(1);
-    expect($prenotazioni)->toHaveKey($id);
-    expect($prenotazioni[$id])->toHaveCount(6);
+    expect($ok)->toBeTrue();
 
-    foreach ($dati as $campo => $valore) {
-        expect($prenotazioni[$id])->toHaveKey($campo);
-        expect($prenotazioni[$id][$campo])->toBe($valore);
+    verificaRegistro($prima, [
+        1 => $x,
+        2 => $y,
+        3 => $z,
+    ]);
+
+    expect($a->elencaPrenotazioni())->toBe($prima);
+    expect($b->elencaPrenotazioni())->toBe([]);
+})->group('traccia');
+
+test('Un ID assente non altera registro e contatore', function (
+    int $id,
+    int $n
+) {
+    // Arrange
+    $r = new PrenotazioneAula();
+
+    $attese = [];
+
+    if ($n === 1) {
+        $attese[1] = richiesta();
+        $primo = $r->prenotaAula(...$attese[1]);
     }
-})->group('traccia');
-
-test('Assegna ID progressivi a tre prenotazioni valide', function () {
-    // Arrange
-    $registro = new PrenotazioneAula();
-
-    $prima = creaRichiesta();
-    $seconda = creaRichiesta([
-        'data' => date('Y-m-d', strtotime('+2 days')),
-    ]);
-    $terza = creaRichiesta([
-        'data' => date('Y-m-d', strtotime('+3 days')),
-    ]);
 
     // Act
-    $id1 = $registro->prenotaAula(...$prima);
-    $id2 = $registro->prenotaAula(...$seconda);
-    $id3 = $registro->prenotaAula(...$terza);
-    $prenotazioni = $registro->elencaPrenotazioni();
+    $ok = $r->cancellaPrenotazione($id);
+
+    $dopo = $r->elencaPrenotazioni();
+
+    $nuovo = $r->prenotaAula(...richiesta(2));
 
     // Assert
-    expect($id1)->toBe(1);
-    expect($id2)->toBe(2);
-    expect($id3)->toBe(3);
-    expect($prenotazioni)->toHaveCount(3);
-    expect(array_keys($prenotazioni))->toBe([1, 2, 3]);
-})->group('traccia');
+    if ($n === 1) {
+        expect($primo)->toBe(1);
+    }
 
-test('Mantiene l’ordine di inserimento anche con date invertite', function () {
-    // Arrange
-    $registro = new PrenotazioneAula();
+    expect($ok)->toBeFalse();
 
-    $prima = creaRichiesta([
-        'data' => date('Y-m-d', strtotime('+3 days')),
-    ]);
+    verificaRegistro($dopo, $attese);
 
-    $seconda = creaRichiesta([
-        'data' => date('Y-m-d', strtotime('+2 days')),
-    ]);
-
-    $terza = creaRichiesta();
-
-    // Act
-    $id1 = $registro->prenotaAula(...$prima);
-    $id2 = $registro->prenotaAula(...$seconda);
-    $id3 = $registro->prenotaAula(...$terza);
-    $prenotazioni = $registro->elencaPrenotazioni();
-
-    // Assert
-    expect([$id1, $id2, $id3])->toBe([1, 2, 3]);
-    expect(array_keys($prenotazioni))->toBe([1, 2, 3]);
-    expect($prenotazioni[1]['data'])->toBe($prima['data']);
-    expect($prenotazioni[2]['data'])->toBe($seconda['data']);
-    expect($prenotazioni[3]['data'])->toBe($terza['data']);
-})->group('traccia');
-
-test('Una nuova prenotazione non modifica quelle precedenti', function () {
-    // Arrange
-    $registro = new PrenotazioneAula();
-
-    $id1 = $registro->prenotaAula(...creaRichiesta());
-    $prima = $registro->elencaPrenotazioni();
-
-    $dati = creaRichiesta([
-        'data' => date('Y-m-d', strtotime('+2 days')),
-        'idDocente' => 2,
-        'idAula' => 3,
-    ]);
-
-    // Act
-    $id2 = $registro->prenotaAula(...$dati);
-    $dopo = $registro->elencaPrenotazioni();
-
-    // Assert
-    expect($id1)->toBe(1);
-    expect($id2)->toBe(2);
-    expect($dopo)->toHaveCount(2);
-    expect($dopo[1])->toBe($prima[1]);
-})->group('traccia');
-
-test('Consultare ripetutamente il registro non modifica i dati', function () {
-    // Arrange
-    $registro = new PrenotazioneAula();
-    $id = $registro->prenotaAula(...creaRichiesta());
-
-    // Act
-    $prima = $registro->elencaPrenotazioni();
-    $seconda = $registro->elencaPrenotazioni();
-    $terza = $registro->elencaPrenotazioni();
-
-    // Assert
-    expect($id)->toBe(1);
-    expect($prima)->toHaveCount(1);
-    expect($seconda)->toBe($prima);
-    expect($terza)->toBe($prima);
-})->group('traccia');
-
-test('Due registri mantengono dati e contatori indipendenti', function () {
-    // Arrange
-    $registroA = new PrenotazioneAula();
-    $registroB = new PrenotazioneAula();
-    $dati = creaRichiesta();
-
-    // Act
-    $idA = $registroA->prenotaAula(...$dati);
-    $registroBPrima = $registroB->elencaPrenotazioni();
-
-    $idB = $registroB->prenotaAula(...$dati);
-
-    $cancellata = $registroA->cancellaPrenotazione($idA);
-
-    $prenotazioniA = $registroA->elencaPrenotazioni();
-    $prenotazioniB = $registroB->elencaPrenotazioni();
-
-    // Assert
-    expect($idA)->toBe(1);
-    expect($idB)->toBe(1);
-    expect($registroBPrima)->toBe([]);
-    expect($cancellata)->toBeTrue();
-    expect($prenotazioniA)->toBe([]);
-    expect($prenotazioniB)->toHaveCount(1);
-    expect($prenotazioniB)->toHaveKey(1);
-})->group('traccia');
-
-test('Rifiuta una cancellazione su registro vuoto', function (int $id) {
-    // Arrange
-    $registro = new PrenotazioneAula();
-
-    // Act
-    $cancellata = $registro->cancellaPrenotazione($id);
-
-    // Assert
-    expect($cancellata)->toBeFalse();
-    expect($registro->elencaPrenotazioni())->toBe([]);
-})->with([
-    0,
-    -1,
-    1,
-    999,
-    PHP_INT_MIN,
-    PHP_INT_MAX,
-])->group('traccia');
-
-test('Cancellare un ID inesistente lascia invariato il registro', function (int $id) {
-    // Arrange
-    $registro = new PrenotazioneAula();
-
-    $idValido = $registro->prenotaAula(...creaRichiesta());
-    $prima = $registro->elencaPrenotazioni();
-
-    // Act
-    $cancellata = $registro->cancellaPrenotazione($id);
-    $dopo = $registro->elencaPrenotazioni();
-
-    // Assert
-    expect($idValido)->toBe(1);
-    expect($cancellata)->toBeFalse();
-    expect($dopo)->toBe($prima);
+    expect($nuovo)->toBe($n + 1);
 })->with([
     0,
     -1,
@@ -256,725 +168,407 @@ test('Cancellare un ID inesistente lascia invariato il registro', function (int 
     999,
     PHP_INT_MIN,
     PHP_INT_MAX,
-])->group('traccia');
-
-test('Non permette di cancellare due volte la stessa prenotazione', function () {
-    // Arrange
-    $registro = new PrenotazioneAula();
-    $id = $registro->prenotaAula(...creaRichiesta());
-
-    // Act
-    $primaCancellazione = $registro->cancellaPrenotazione($id);
-    $secondaCancellazione = $registro->cancellaPrenotazione($id);
-
-    // Assert
-    expect($id)->toBe(1);
-    expect($primaCancellazione)->toBeTrue();
-    expect($secondaCancellazione)->toBeFalse();
-    expect($registro->elencaPrenotazioni())->toBe([]);
-})->group('traccia');
-
-test('La cancellazione mantiene invariati gli ID e i dati delle altre prenotazioni', function (
-    int $idDaCancellare
-) {
-    // Arrange
-    $registro = new PrenotazioneAula();
-    $idInseriti = [];
-
-    for ($i = 1; $i <= 3; $i++) {
-        $dati = creaRichiesta([
-            'data' => date('Y-m-d', strtotime("+$i days")),
-        ]);
-
-        $idInseriti[] = $registro->prenotaAula(...$dati);
-    }
-
-    $attese = $registro->elencaPrenotazioni();
-
-    unset($attese[$idDaCancellare]);
-
-    // Act
-    $cancellata = $registro->cancellaPrenotazione($idDaCancellare);
-    $prenotazioni = $registro->elencaPrenotazioni();
-
-    // Assert
-    expect($idInseriti)->toBe([1, 2, 3]);
-    expect($cancellata)->toBeTrue();
-    expect($prenotazioni)->toHaveCount(2);
-    expect($prenotazioni)->not->toHaveKey($idDaCancellare);
-    expect($prenotazioni)->toBe($attese);
-})->with([
-    'prima prenotazione' => 1,
-    'prenotazione centrale' => 2,
-    'ultima prenotazione' => 3,
-])->group('traccia');
-
-test('Gli ID delle prenotazioni cancellate non vengono riutilizzati', function (
-    int $idDaCancellare
-) {
-    // Arrange
-    $registro = new PrenotazioneAula();
-    $idInseriti = [];
-
-    for ($i = 1; $i <= 3; $i++) {
-        $dati = creaRichiesta([
-            'data' => date('Y-m-d', strtotime("+$i days")),
-        ]);
-
-        $idInseriti[] = $registro->prenotaAula(...$dati);
-    }
-
-    $cancellata = $registro->cancellaPrenotazione($idDaCancellare);
-
-    $nuovaRichiesta = creaRichiesta([
-        'data' => date('Y-m-d', strtotime('+4 days')),
-    ]);
-
-    // Act
-    $nuovoId = $registro->prenotaAula(...$nuovaRichiesta);
-    $prenotazioni = $registro->elencaPrenotazioni();
-
-    // Assert
-    expect($idInseriti)->toBe([1, 2, 3]);
-    expect($cancellata)->toBeTrue();
-    expect($nuovoId)->toBe(4);
-    expect($prenotazioni)->toHaveCount(3);
-    expect($prenotazioni)->toHaveKey(4);
-    expect($prenotazioni)->not->toHaveKey($idDaCancellare);
-})->with([
+])->with([
+    0,
     1,
-    2,
-    3,
 ])->group('traccia');
 
-test('Svuotare il registro non azzera il contatore', function (array $ordine) {
+test('Cancella solo gli ID richiesti e non li riutilizza', function (
+    array $ordine
+) {
     // Arrange
-    $registro = new PrenotazioneAula();
-    $idInseriti = [];
-    $cancellazioni = [];
+    $r = new PrenotazioneAula();
 
-    for ($i = 1; $i <= 3; $i++) {
-        $dati = creaRichiesta([
-            'data' => date('Y-m-d', strtotime("+$i days")),
-        ]);
+    $attese = [];
+    $ids = [];
 
-        $idInseriti[] = $registro->prenotaAula(...$dati);
+    foreach ([1, 2, 3] as $i) {
+        $attese[$i] = richiesta($i);
+        $ids[] = $r->prenotaAula(...$attese[$i]);
     }
 
     // Act
+    $esiti = [];
+
     foreach ($ordine as $id) {
-        $cancellazioni[] = $registro->cancellaPrenotazione($id);
+        $esiti[] = $r->cancellaPrenotazione($id);
+
+        unset($attese[$id]);
     }
 
-    $registroVuoto = $registro->elencaPrenotazioni();
+    $dopo = $r->elencaPrenotazioni();
 
-    $nuovoId = $registro->prenotaAula(...creaRichiesta());
+    $bis = $r->cancellaPrenotazione($ordine[0]);
+
+    $atteseFinali = $attese + [
+        4 => richiesta($ordine[0]),
+    ];
+
+    $nuovo = $r->prenotaAula(...$atteseFinali[4]);
+
+    $vecchio = $r->cancellaPrenotazione($ordine[0]);
 
     // Assert
-    expect($idInseriti)->toBe([1, 2, 3]);
-    expect($cancellazioni)->toBe([true, true, true]);
-    expect($registroVuoto)->toBe([]);
-    expect($nuovoId)->toBe(4);
-    expect($registro->elencaPrenotazioni())->toHaveKey(4);
+    expect($ids)->toBe([1, 2, 3]);
+
+    expect($esiti)->toBe(
+        array_fill(0, count($ordine), true)
+    );
+
+    verificaRegistro($dopo, $attese);
+
+    expect($bis)->toBeFalse();
+    expect($nuovo)->toBe(4);
+    expect($vecchio)->toBeFalse();
+
+    verificaRegistro(
+        $r->elencaPrenotazioni(),
+        $atteseFinali
+    );
 })->with([
-    'ordine crescente' => [[1, 2, 3]],
-    'ordine inverso' => [[3, 2, 1]],
-    'ordine non sequenziale' => [[2, 1, 3]],
+    [[1]],
+    [[2]],
+    [[3]],
+    [[1, 2, 3]],
+    [[3, 2, 1]],
+    [[2, 1, 3]],
 ])->group('traccia');
 
-test('Una cancellazione fallita non modifica il prossimo ID', function () {
+test('Il limite riguarda 100 attive e i rifiuti non consumano ID', function (
+    int $id
+) {
     // Arrange
-    $registro = new PrenotazioneAula();
+    $r = new PrenotazioneAula();
 
-    $id1 = $registro->prenotaAula(...creaRichiesta());
+    $ids = [];
+    $attese = [];
+    $rifiuti = [];
 
-    $dati = creaRichiesta([
-        'data' => date('Y-m-d', strtotime('+2 days')),
-    ]);
-
-    // Act
-    $cancellata = $registro->cancellaPrenotazione(999);
-    $id2 = $registro->prenotaAula(...$dati);
-
-    // Assert
-    expect($id1)->toBe(1);
-    expect($cancellata)->toBeFalse();
-    expect($id2)->toBe(2);
-    expect($registro->elencaPrenotazioni())->toHaveCount(2);
-})->group('traccia');
-
-test('Il registro accetta fino a 100 prenotazioni attive', function (int $quantita) {
-    // Arrange
-    $registro = new PrenotazioneAula();
-    $idInseriti = [];
-
-    // Act
-    for ($i = 1; $i <= $quantita; $i++) {
-        $dati = creaRichiesta([
-            'data' => date('Y-m-d', strtotime("+$i days")),
-        ]);
-
-        $idInseriti[] = $registro->prenotaAula(...$dati);
+    for ($i = 1; $i <= 99; $i++) {
+        $attese[$i] = richiesta($i);
+        $ids[] = $r->prenotaAula(...$attese[$i]);
     }
 
-    $prenotazioni = $registro->elencaPrenotazioni();
+    $prima = $r->elencaPrenotazioni();
+
+    // Act
+    $centesima = $r->prenotaAula(...richiesta(100));
+
+    $pieno = $r->elencaPrenotazioni();
+
+    for ($i = 0; $i < 5; $i++) {
+        $rifiuti[] = $r->prenotaAula(...richiesta(101));
+    }
+
+    $dopo = $r->elencaPrenotazioni();
+
+    $ok = $r->cancellaPrenotazione($id);
+
+    $libero = $r->elencaPrenotazioni();
+
+    $nuovo = $r->prenotaAula(...richiesta(101));
+
+    $altro = $r->prenotaAula(...richiesta(102));
+
+    $ok101 = $r->cancellaPrenotazione(101);
+
+    $ultimo = $r->prenotaAula(...richiesta(102));
 
     // Assert
-    expect($idInseriti)->toBe(range(1, $quantita));
-    expect($prenotazioni)->toHaveCount($quantita);
-    expect(array_keys($prenotazioni))->toBe(range(1, $quantita));
+    expect($ids)->toBe(range(1, 99));
+
+    verificaRegistro($prima, $attese);
+
+    expect($centesima)->toBe(100);
+
+    $attese[100] = richiesta(100);
+
+    verificaRegistro($pieno, $attese);
+
+    expect($rifiuti)->toBe([0, 0, 0, 0, 0]);
+    expect($dopo)->toBe($pieno);
+    expect($ok)->toBeTrue();
+
+    unset($attese[$id]);
+
+    verificaRegistro($libero, $attese);
+
+    expect([
+        $nuovo,
+        $altro,
+        $ok101,
+        $ultimo,
+    ])->toBe([101, 0, true, 102]);
+
+    verificaRegistro(
+        $r->elencaPrenotazioni(),
+        $attese + [102 => richiesta(102)]
+    );
 })->with([
-    99,
+    1,
+    50,
     100,
 ])->group('traccia');
 
-test('La centunesima prenotazione viene rifiutata senza modificare il registro', function () {
+test('Duecento cicli mantengono gli ID progressivi', function () {
     // Arrange
-    $registro = new PrenotazioneAula();
-    $idInseriti = [];
+    $r = new PrenotazioneAula();
 
-    for ($i = 1; $i <= 100; $i++) {
-        $dati = creaRichiesta([
-            'data' => date('Y-m-d', strtotime("+$i days")),
-        ]);
+    $ids = [];
+    $esiti = [];
+    $conteggi = [];
 
-        $idInseriti[] = $registro->prenotaAula(...$dati);
-    }
-
-    $prima = $registro->elencaPrenotazioni();
-
-    $nuovaRichiesta = creaRichiesta([
-        'data' => date('Y-m-d', strtotime('+101 days')),
-    ]);
-
-    // Act
-    $id = $registro->prenotaAula(...$nuovaRichiesta);
-    $dopo = $registro->elencaPrenotazioni();
-
-    // Assert
-    expect($idInseriti)->toBe(range(1, 100));
-    expect($id)->toBe(0);
-    expect($dopo)->toHaveCount(100);
-    expect($dopo)->toBe($prima);
-})->group('traccia');
-
-test('Un registro pieno accetta nuove prenotazioni dopo una cancellazione', function (
-    int $idDaCancellare
-) {
-    // Arrange
-    $registro = new PrenotazioneAula();
-    $idInseriti = [];
-    $rifiuti = [];
-
-    for ($i = 1; $i <= 100; $i++) {
-        $dati = creaRichiesta([
-            'data' => date('Y-m-d', strtotime("+$i days")),
-        ]);
-
-        $idInseriti[] = $registro->prenotaAula(...$dati);
-    }
-
-    $nuovaRichiesta = creaRichiesta([
-        'data' => date('Y-m-d', strtotime('+101 days')),
-    ]);
-
-    $richiestaSuccessiva = creaRichiesta([
-        'data' => date('Y-m-d', strtotime('+102 days')),
-    ]);
-
-    // Act
-    for ($i = 0; $i < 5; $i++) {
-        $rifiuti[] = $registro->prenotaAula(...$nuovaRichiesta);
-    }
-
-    $cancellata = $registro->cancellaPrenotazione($idDaCancellare);
-
-    $dopoCancellazione = $registro->elencaPrenotazioni();
-
-    $nuovoId = $registro->prenotaAula(...$nuovaRichiesta);
-
-    $altroTentativo = $registro->prenotaAula(...$richiestaSuccessiva);
-
-    $prenotazioni = $registro->elencaPrenotazioni();
-
-    // Assert
-    expect($idInseriti)->toBe(range(1, 100));
-    expect($rifiuti)->toBe([0, 0, 0, 0, 0]);
-    expect($cancellata)->toBeTrue();
-    expect($dopoCancellazione)->toHaveCount(99);
-    expect($nuovoId)->toBe(101);
-    expect($altroTentativo)->toBe(0);
-    expect($prenotazioni)->toHaveCount(100);
-    expect($prenotazioni)->toHaveKey(101);
-    expect($prenotazioni)->not->toHaveKey($idDaCancellare);
-})->with([
-    'prima prenotazione' => 1,
-    'prenotazione centrale' => 50,
-    'ultima prenotazione' => 100,
-])->group('traccia');
-
-test('È possibile cancellare una prenotazione con ID superiore a 100', function () {
-    // Arrange
-    $registro = new PrenotazioneAula();
-    $idInseriti = [];
-
-    for ($i = 1; $i <= 100; $i++) {
-        $dati = creaRichiesta([
-            'data' => date('Y-m-d', strtotime("+$i days")),
-        ]);
-
-        $idInseriti[] = $registro->prenotaAula(...$dati);
-    }
-
-    $primaCancellazione = $registro->cancellaPrenotazione(50);
-
-    $dati101 = creaRichiesta([
-        'data' => date('Y-m-d', strtotime('+101 days')),
-    ]);
-
-    $dati102 = creaRichiesta([
-        'data' => date('Y-m-d', strtotime('+102 days')),
-    ]);
-
-    $id101 = $registro->prenotaAula(...$dati101);
-
-    // Act
-    $cancellata = $registro->cancellaPrenotazione(101);
-    $id102 = $registro->prenotaAula(...$dati102);
-    $prenotazioni = $registro->elencaPrenotazioni();
-
-    // Assert
-    expect($idInseriti)->toBe(range(1, 100));
-    expect($primaCancellazione)->toBeTrue();
-    expect($id101)->toBe(101);
-    expect($cancellata)->toBeTrue();
-    expect($id102)->toBe(102);
-    expect($prenotazioni)->toHaveCount(100);
-    expect($prenotazioni)->not->toHaveKey(101);
-    expect($prenotazioni)->toHaveKey(102);
-})->group('traccia');
-
-test('Duecento cicli di prenotazione e cancellazione mantengono gli ID progressivi', function () {
-    // Arrange
-    $registro = new PrenotazioneAula();
-    $idInseriti = [];
-    $cancellazioni = [];
-    $quantitaAttive = [];
-    $dati = creaRichiesta();
+    $dati = richiesta();
 
     // Act
     for ($i = 1; $i <= 200; $i++) {
-        $id = $registro->prenotaAula(...$dati);
+        $ids[] = $r->prenotaAula(...$dati);
 
-        $idInseriti[] = $id;
-        $quantitaAttive[] = count($registro->elencaPrenotazioni());
-        $cancellazioni[] = $registro->cancellaPrenotazione($id);
+        $conteggi[] = count($r->elencaPrenotazioni());
+
+        $esiti[] = $r->cancellaPrenotazione($i);
     }
 
     // Assert
-    expect($idInseriti)->toBe(range(1, 200));
-    expect($quantitaAttive)->toBe(array_fill(0, 200, 1));
-    expect($cancellazioni)->toBe(array_fill(0, 200, true));
-    expect($registro->elencaPrenotazioni())->toBe([]);
+    expect($ids)->toBe(range(1, 200));
+
+    expect($conteggi)->toBe(
+        array_fill(0, 200, 1)
+    );
+
+    expect($esiti)->toBe(
+        array_fill(0, 200, true)
+    );
+
+    expect($r->elencaPrenotazioni())->toBe([]);
 })->group('traccia');
 
-test('Accetta prenotazioni con docenti esistenti', function (int $idDocente) {
+test('Verifica docenti, aule, capienze e studenti', function (
+    string $campo,
+    int $valore,
+    int $aula,
+    int $atteso
+) {
     // Arrange
-    $registro = new PrenotazioneAula();
+    $r = new PrenotazioneAula();
 
-    $dati = creaRichiesta([
-        'idDocente' => $idDocente,
+    $dati = richiesta(1, [
+        'idAula' => $aula,
+        $campo => $valore,
     ]);
 
     // Act
-    $id = $registro->prenotaAula(...$dati);
-    $prenotazioni = $registro->elencaPrenotazioni();
+    $id = $r->prenotaAula(...$dati);
+
+    $dopo = $r->elencaPrenotazioni();
+
+    $successivo = $r->prenotaAula(...richiesta(2));
 
     // Assert
-    expect($id)->toBe(1);
-    expect($prenotazioni)->toHaveCount(1);
-    expect($prenotazioni[1]['idDocente'])->toBe($idDocente);
-})->with([
-    1,
-    2,
-    3,
-])->group('assunzioni');
+    expect($id)->toBe($atteso);
 
-test('Rifiuta prenotazioni con docenti inesistenti', function (int $idDocente) {
-    // Arrange
-    $registro = new PrenotazioneAula();
+    verificaRegistro(
+        $dopo,
+        $atteso ? [1 => $dati] : []
+    );
 
-    $dati = creaRichiesta([
-        'idDocente' => $idDocente,
-    ]);
+    expect($successivo)->toBe($atteso + 1);
+})->with(function () {
+    foreach (['idDocente' => 3, 'idAula' => 4] as $campo => $max) {
+        foreach (range(1, $max) as $id) {
+            yield [$campo, $id, 1, 1];
+        }
 
-    // Act
-    $id = $registro->prenotaAula(...$dati);
+        foreach ([0, -1, $max + 1, 999, PHP_INT_MIN, PHP_INT_MAX] as $id) {
+            yield [$campo, $id, 1, 0];
+        }
+    }
 
-    // Assert
-    expect($id)->toBe(0);
-    expect($registro->elencaPrenotazioni())->toBe([]);
-})->with([
-    0,
-    -1,
-    4,
-    999,
-    PHP_INT_MIN,
-    PHP_INT_MAX,
-])->group('assunzioni');
+    foreach ([1 => 20, 2 => 30, 3 => 15, 4 => 100] as $aula => $posti) {
+        foreach ([1, $posti - 1, $posti] as $n) {
+            yield ['numeroStudenti', $n, $aula, 1];
+        }
 
-test('Accetta prenotazioni con aule esistenti', function (int $idAula) {
-    // Arrange
-    $registro = new PrenotazioneAula();
+        yield ['numeroStudenti', $posti + 1, $aula, 0];
+    }
 
-    $dati = creaRichiesta([
-        'idAula' => $idAula,
-    ]);
-
-    // Act
-    $id = $registro->prenotaAula(...$dati);
-    $prenotazioni = $registro->elencaPrenotazioni();
-
-    // Assert
-    expect($id)->toBe(1);
-    expect($prenotazioni)->toHaveCount(1);
-    expect($prenotazioni[1]['idAula'])->toBe($idAula);
-})->with([
-    1,
-    2,
-    3,
-    4,
-])->group('assunzioni');
-
-test('Rifiuta prenotazioni con aule inesistenti', function (int $idAula) {
-    // Arrange
-    $registro = new PrenotazioneAula();
-
-    $dati = creaRichiesta([
-        'idAula' => $idAula,
-    ]);
-
-    // Act
-    $id = $registro->prenotaAula(...$dati);
-
-    // Assert
-    expect($id)->toBe(0);
-    expect($registro->elencaPrenotazioni())->toBe([]);
-})->with([
-    0,
-    -1,
-    5,
-    999,
-    PHP_INT_MIN,
-    PHP_INT_MAX,
-])->group('assunzioni');
-
-test('Rifiuta un numero di studenti non valido', function (int $numeroStudenti) {
-    // Arrange
-    $registro = new PrenotazioneAula();
-
-    $dati = creaRichiesta([
-        'numeroStudenti' => $numeroStudenti,
-    ]);
-
-    // Act
-    $id = $registro->prenotaAula(...$dati);
-
-    // Assert
-    expect($id)->toBe(0);
-    expect($registro->elencaPrenotazioni())->toBe([]);
-})->with([
-    -1,
-    -100,
-    0,
-    999,
-    PHP_INT_MIN,
-    PHP_INT_MAX,
-])->group('assunzioni');
-
-test('Accetta una prenotazione con un solo studente', function () {
-    // Arrange
-    $registro = new PrenotazioneAula();
-
-    $dati = creaRichiesta([
-        'numeroStudenti' => 1,
-    ]);
-
-    // Act
-    $id = $registro->prenotaAula(...$dati);
-    $prenotazioni = $registro->elencaPrenotazioni();
-
-    // Assert
-    expect($id)->toBe(1);
-    expect($prenotazioni)->toHaveCount(1);
-    expect($prenotazioni[1]['numeroStudenti'])->toBe(1);
+    foreach ([-1, -100, 0, 999, PHP_INT_MIN, PHP_INT_MAX] as $n) {
+        yield ['numeroStudenti', $n, 1, 0];
+    }
 })->group('assunzioni');
 
-test('Accetta un numero di studenti entro la capienza dell’aula', function (
-    int $idAula,
-    int $numeroStudenti
+test('Verifica calendario, formato e anticipo', function (
+    string $data,
+    int $atteso
 ) {
     // Arrange
-    $registro = new PrenotazioneAula();
+    $r = new PrenotazioneAula();
 
-    $dati = creaRichiesta([
-        'idAula' => $idAula,
-        'numeroStudenti' => $numeroStudenti,
-    ]);
-
-    // Act
-    $id = $registro->prenotaAula(...$dati);
-    $prenotazioni = $registro->elencaPrenotazioni();
-
-    // Assert
-    expect($id)->toBe(1);
-    expect($prenotazioni)->toHaveCount(1);
-    expect($prenotazioni[1]['numeroStudenti'])->toBe($numeroStudenti);
-    expect($prenotazioni[1]['idAula'])->toBe($idAula);
-})->with([
-    'Aula A con 19 studenti' => [1, 19],
-    'Aula A con 20 studenti' => [1, 20],
-    'Aula B con 29 studenti' => [2, 29],
-    'Aula B con 30 studenti' => [2, 30],
-    'Laboratorio con 14 studenti' => [3, 14],
-    'Laboratorio con 15 studenti' => [3, 15],
-    'Aula magna con 99 studenti' => [4, 99],
-    'Aula magna con 100 studenti' => [4, 100],
-])->group('assunzioni');
-
-test('Rifiuta un numero di studenti superiore alla capienza dell’aula', function (
-    int $idAula,
-    int $numeroStudenti
-) {
-    // Arrange
-    $registro = new PrenotazioneAula();
-
-    $dati = creaRichiesta([
-        'idAula' => $idAula,
-        'numeroStudenti' => $numeroStudenti,
-    ]);
-
-    // Act
-    $id = $registro->prenotaAula(...$dati);
-
-    // Assert
-    expect($id)->toBe(0);
-    expect($registro->elencaPrenotazioni())->toBe([]);
-})->with([
-    'Aula A con 21 studenti' => [1, 21],
-    'Aula B con 31 studenti' => [2, 31],
-    'Laboratorio con 16 studenti' => [3, 16],
-    'Aula magna con 101 studenti' => [4, 101],
-])->group('assunzioni');
-
-test('Accetta prenotazioni durante weekend e festività', function (string $data) {
-    // Arrange
-    $registro = new PrenotazioneAula();
-
-    $dati = creaRichiesta([
+    $dati = richiesta(1, [
         'data' => $data,
     ]);
 
     // Act
-    $id = $registro->prenotaAula(...$dati);
-    $prenotazioni = $registro->elencaPrenotazioni();
+    $id = $r->prenotaAula(...$dati);
 
     // Assert
-    expect($id)->toBe(1);
-    expect($prenotazioni)->toHaveCount(1);
-    expect($prenotazioni[1]['data'])->toBe($data);
-})->with([
-    'sabato' => date('Y-m-d', strtotime('next Saturday')),
-    'domenica' => date('Y-m-d', strtotime('next Sunday')),
-    'Natale' => (date('Y') + 1) . '-12-25',
-    'Capodanno' => (date('Y') + 1) . '-01-01',
-])->group('assunzioni');
+    expect($id)->toBe($atteso);
 
-test('Rifiuta prenotazioni con date passate', function (string $data) {
-    // Arrange
-    $registro = new PrenotazioneAula();
+    verificaRegistro(
+        $r->elencaPrenotazioni(),
+        $atteso ? [1 => $dati] : []
+    );
+})->with(function () {
+    $oggi = oraRoma();
 
-    $dati = creaRichiesta([
-        'data' => $data,
-    ]);
+    $anno = (int) $oggi->format('Y') + 1;
 
-    // Act
-    $id = $registro->prenotaAula(...$dati);
+    $bis = $anno;
 
-    // Assert
-    expect($id)->toBe(0);
-    expect($registro->elencaPrenotazioni())->toBe([]);
-})->with([
-    'ieri' => date('Y-m-d', strtotime('yesterday')),
-    'una settimana fa' => date('Y-m-d', strtotime('-7 days')),
-    'un anno fa' => date('Y-m-d', strtotime('-1 year')),
-    'data molto lontana nel passato' => '2000-01-01',
-])->group('assunzioni');
+    while (!checkdate(2, 29, $bis)) {
+        $bis++;
+    }
 
-test('Le prenotazioni per oggi rispettano l’orario corrente', function (
-    string $inizio,
-    string $fine
+    yield ["$bis-02-29", 1];
+
+    yield [($bis + 1) . '-02-29', 0];
+
+    foreach ([
+        'next Saturday',
+        'next Sunday',
+        '+150 years',
+    ] as $quando) {
+        yield [$oggi->modify($quando)->format('Y-m-d'), 1];
+    }
+
+    foreach ([
+        '-1 day',
+        '-7 days',
+        '-1 year',
+        '-25 years',
+    ] as $quando) {
+        yield [$oggi->modify($quando)->format('Y-m-d'), 0];
+    }
+
+    foreach ([
+        '01-01',
+        '01-31',
+        '02-28',
+        '04-30',
+        '12-25',
+        '12-31',
+    ] as $md) {
+        yield ["$anno-$md", 1];
+    }
+
+    foreach ([
+        '02-30',
+        '02-31',
+        '04-31',
+        '06-31',
+        '09-31',
+        '11-31',
+        '00-15',
+        '13-15',
+        '01-00',
+        '01-32',
+        '1-18',
+        '01-8',
+        '01',
+        '01-18 10:00',
+        '01-18 ',
+        '01-18abc',
+        "01-18\n",
+        "01-18\0",
+    ] as $md) {
+        yield ["$anno-$md", 0];
+    }
+
+    foreach ([
+        '0000-00-00',
+        '9999-99-99',
+        '27-01-18',
+        "18-01-$anno",
+        "$anno/01/18",
+        "$anno.01.18",
+        $anno . '0118',
+        " $anno-01-18",
+        '',
+        '   ',
+        'abc',
+        '202A-01-18',
+        'tomorrow',
+    ] as $data) {
+        yield [$data, 0];
+    }
+})->group('assunzioni');
+
+test('Oggi a Roma il minuto corrente è incluso', function (
+    string $caso
 ) {
     // Arrange
-    $registro = new PrenotazioneAula();
-    $adesso = new DateTimeImmutable();
+    $r = new PrenotazioneAula();
 
-    $dati = creaRichiesta([
-        'data' => $adesso->format('Y-m-d'),
+    $ora = oraRoma();
+
+    $inizio = match ($caso) {
+        'adesso' => $ora->format('H:i'),
+        'prima' => $ora->modify('-1 minute')->format('H:i'),
+        'dopo' => $ora->modify('+1 minute')->format('H:i'),
+        default => $caso,
+    };
+
+    if ($inizio < '08:00' || $inizio > '19:00') {
+        $this->markTestSkipped(
+            'La fascia relativa non rientra nell’orario scolastico.'
+        );
+    }
+
+    $fine = sprintf('%02d', (int) $inizio + 1)
+        . substr($inizio, 2);
+
+    $dati = richiesta(0, [
+        'data' => $ora->format('Y-m-d'),
         'oraInizio' => $inizio,
         'oraFine' => $fine,
     ]);
 
-    if ($adesso->format('H:i') === $inizio) {
-        $this->markTestSkipped('Il test coincide con il minuto di inizio.');
+    $atteso = $inizio >= $ora->format('H:i') ? 1 : 0;
+
+    // Act
+    $id = $r->prenotaAula(...$dati);
+
+    // Assert
+    if (oraRoma()->format('Y-m-d H:i') !== $ora->format('Y-m-d H:i')) {
+        $this->markTestSkipped(
+            'È cambiato il minuto durante la chiamata.'
+        );
     }
 
-    $idAtteso = $adesso->format('H:i') < $inizio ? 1 : 0;
+    expect($id)->toBe($atteso);
 
-    // Act
-    $id = $registro->prenotaAula(...$dati);
-    $prenotazioni = $registro->elencaPrenotazioni();
-
-    // Assert
-    expect($id)->toBe($idAtteso);
-    expect($prenotazioni)->toHaveCount($idAtteso);
+    verificaRegistro(
+        $r->elencaPrenotazioni(),
+        $atteso ? [1 => $dati] : []
+    );
 })->with([
-    ['08:00', '09:00'],
-    ['12:00', '13:00'],
-    ['15:00', '16:00'],
-    ['19:00', '20:00'],
+    '08:00',
+    '12:00',
+    '15:00',
+    '19:00',
+    'prima',
+    'adesso',
+    'dopo',
 ])->group('assunzioni');
 
-test('Accetta il 29 febbraio di un anno bisestile', function () {
-    // Arrange
-    $registro = new PrenotazioneAula();
-
-    $anno = (int) date('Y') + 1;
-
-    while (!checkdate(2, 29, $anno)) {
-        $anno++;
-    }
-
-    $dati = creaRichiesta([
-        'data' => "$anno-02-29",
-    ]);
-
-    // Act
-    $id = $registro->prenotaAula(...$dati);
-
-    // Assert
-    expect($id)->toBe(1);
-    expect($registro->elencaPrenotazioni())->toHaveCount(1);
-})->group('assunzioni');
-
-test('Rifiuta il 29 febbraio di un anno non bisestile', function () {
-    // Arrange
-    $registro = new PrenotazioneAula();
-
-    $anno = (int) date('Y') + 1;
-
-    while (checkdate(2, 29, $anno)) {
-        $anno++;
-    }
-
-    $dati = creaRichiesta([
-        'data' => "$anno-02-29",
-    ]);
-
-    // Act
-    $id = $registro->prenotaAula(...$dati);
-
-    // Assert
-    expect($id)->toBe(0);
-    expect($registro->elencaPrenotazioni())->toBe([]);
-})->group('assunzioni');
-
-test('Accetta date realmente esistenti ai limiti del calendario', function (string $modello) {
-    // Arrange
-    $registro = new PrenotazioneAula();
-
-    $anno = (string) ((int) date('Y') + 1);
-    $data = str_replace('AAAA', $anno, $modello);
-
-    $dati = creaRichiesta([
-        'data' => $data,
-    ]);
-
-    // Act
-    $id = $registro->prenotaAula(...$dati);
-    $prenotazioni = $registro->elencaPrenotazioni();
-
-    // Assert
-    expect($id)->toBe(1);
-    expect($prenotazioni)->toHaveCount(1);
-    expect($prenotazioni[1]['data'])->toBe($data);
-})->with([
-    'primo giorno dell’anno' => 'AAAA-01-01',
-    'ultimo giorno dell’anno' => 'AAAA-12-31',
-    '28 febbraio' => 'AAAA-02-28',
-    '30 aprile' => 'AAAA-04-30',
-    '31 gennaio' => 'AAAA-01-31',
-])->group('assunzioni');
-
-test('Rifiuta date impossibili o con formato errato', function (string $modello) {
-    // Arrange
-    $registro = new PrenotazioneAula();
-
-    $anno = (string) ((int) date('Y') + 1);
-    $data = str_replace('AAAA', $anno, $modello);
-
-    $dati = creaRichiesta([
-        'data' => $data,
-    ]);
-
-    // Act
-    $id = $registro->prenotaAula(...$dati);
-
-    // Assert
-    expect($id)->toBe(0);
-    expect($registro->elencaPrenotazioni())->toBe([]);
-})->with([
-    '30 febbraio' => 'AAAA-02-30',
-    '31 febbraio' => 'AAAA-02-31',
-    '31 aprile' => 'AAAA-04-31',
-    '31 giugno' => 'AAAA-06-31',
-    '31 settembre' => 'AAAA-09-31',
-    '31 novembre' => 'AAAA-11-31',
-    'mese zero' => 'AAAA-00-15',
-    'mese tredici' => 'AAAA-13-15',
-    'giorno zero' => 'AAAA-01-00',
-    'giorno trentadue' => 'AAAA-01-32',
-    'data nulla' => '0000-00-00',
-    'valori impossibili' => '9999-99-99',
-    'mese senza zero iniziale' => 'AAAA-1-18',
-    'giorno senza zero iniziale' => 'AAAA-01-8',
-    'anno di due cifre' => '27-01-18',
-    'formato invertito' => '18-01-AAAA',
-    'separatore con barra' => 'AAAA/01/18',
-    'separatore con punto' => 'AAAA.01.18',
-    'separatori assenti' => 'AAAA0118',
-    'data incompleta' => 'AAAA-01',
-    'data con orario aggiuntivo' => 'AAAA-01-18 10:00',
-    'spazio iniziale' => ' AAAA-01-18',
-    'spazio finale' => 'AAAA-01-18 ',
-    'stringa vuota' => '',
-    'solo spazi' => '   ',
-    'testo alfabetico' => 'abc',
-    'caratteri misti' => '202A-01-18',
-    'espressione temporale relativa' => 'tomorrow',
-    'caratteri aggiuntivi' => 'AAAA-01-18abc',
-    'ritorno a capo finale' => "AAAA-01-18\n",
-    'carattere nullo' => "AAAA-01-18\0",
-])->group('assunzioni');
-
-test('Rifiuta orari con formato errato', function (
+test('Rifiuta orari malformati', function (
     string $campo,
     string $valore
 ) {
     // Arrange
-    $registro = new PrenotazioneAula();
+    $r = new PrenotazioneAula();
 
-    $dati = creaRichiesta([
+    $dati = richiesta(1, [
         'oraInizio' => '08:00',
         'oraFine' => '20:00',
     ]);
@@ -982,565 +576,1104 @@ test('Rifiuta orari con formato errato', function (
     $dati[$campo] = $valore;
 
     // Act
-    $id = $registro->prenotaAula(...$dati);
+    $id = $r->prenotaAula(...$dati);
 
     // Assert
     expect($id)->toBe(0);
-    expect($registro->elencaPrenotazioni())->toBe([]);
+    expect($r->elencaPrenotazioni())->toBe([]);
 })->with([
     'oraInizio',
     'oraFine',
 ])->with([
-    'ora 24' => '24:00',
-    'oltre le 24' => '24:01',
-    'ora inesistente' => '25:00',
-    'sessanta minuti' => '10:60',
-    'minuti inesistenti' => '10:99',
-    'orario impossibile' => '99:99',
-    'ora negativa' => '-1:00',
-    'minuti negativi' => '10:-1',
-    'ora senza zero iniziale' => '9:00',
-    'minuti senza zero iniziale' => '10:5',
-    'formato abbreviato' => '9:5',
-    'solo ore' => '10',
-    'minuti assenti' => '10:',
-    'ora assente' => ':30',
-    'separatore con punto' => '10.30',
-    'separatore con trattino' => '10-30',
-    'separatore assente' => '1030',
-    'secondi aggiuntivi' => '10:30:00',
-    'formato a dodici ore' => '10:30 AM',
-    'spazio iniziale' => ' 10:30',
-    'spazio finale' => '10:30 ',
-    'stringa vuota' => '',
-    'solo spazi' => '   ',
-    'testo alfabetico' => 'abc',
-    'caratteri misti' => '1A:30',
-    'caratteri aggiuntivi' => '10:30abc',
-    'ritorno a capo finale' => "10:30\n",
-    'carattere nullo' => "10:30\0",
+    '24:00',
+    '24:01',
+    '25:00',
+    '10:60',
+    '10:99',
+    '99:99',
+    '-1:00',
+    '10:-1',
+    '9:00',
+    '10:5',
+    '9:5',
+    '10',
+    '10:',
+    ':00',
+    '10.00',
+    '10-00',
+    '1000',
+    '10:00:00',
+    '10:00 AM',
+    ' 10:00',
+    '10:00 ',
+    '',
+    '   ',
+    'abc',
+    '1A:00',
+    '10:00abc',
+    "10:00\n",
+    "10:00\0",
 ])->group('assunzioni');
 
-test('Accetta intervalli validi durante l’orario di apertura', function (
-    string $inizio,
-    string $fine
-) {
-    // Arrange
-    $registro = new PrenotazioneAula();
-
-    $dati = creaRichiesta([
-        'oraInizio' => $inizio,
-        'oraFine' => $fine,
-    ]);
-
-    // Act
-    $id = $registro->prenotaAula(...$dati);
-    $prenotazioni = $registro->elencaPrenotazioni();
-
-    // Assert
-    expect($id)->toBe(1);
-    expect($prenotazioni)->toHaveCount(1);
-    expect($prenotazioni[1]['oraInizio'])->toBe($inizio);
-    expect($prenotazioni[1]['oraFine'])->toBe($fine);
-})->with([
-    'intera giornata' => ['08:00', '20:00'],
-    'prima ora disponibile' => ['08:00', '09:00'],
-    'ultima ora disponibile' => ['19:00', '20:00'],
-    'durata esatta di 60 minuti' => ['10:17', '11:17'],
-    'durata di 61 minuti' => ['10:17', '11:18'],
-    'minuti arbitrari' => ['10:17', '11:43'],
-    'cambio di ora' => ['09:59', '10:59'],
-    'prenotazione di più ore' => ['09:15', '17:45'],
-    'quasi tutta la giornata' => ['08:01', '19:59'],
-])->group('assunzioni');
-
-test('Rifiuta intervalli temporali non validi', function (
-    string $inizio,
-    string $fine
-) {
-    // Arrange
-    $registro = new PrenotazioneAula();
-
-    $dati = creaRichiesta([
-        'oraInizio' => $inizio,
-        'oraFine' => $fine,
-    ]);
-
-    // Act
-    $id = $registro->prenotaAula(...$dati);
-
-    // Assert
-    expect($id)->toBe(0);
-    expect($registro->elencaPrenotazioni())->toBe([]);
-})->with([
-    'durata nulla' => ['10:00', '10:00'],
-    'intervallo invertito' => ['11:00', '10:00'],
-    'fine precedente di un minuto' => ['10:30', '10:29'],
-    'durata di un minuto' => ['10:00', '10:01'],
-    'durata di trenta minuti' => ['10:00', '10:30'],
-    'durata di 59 minuti' => ['10:17', '11:16'],
-    '59 minuti prima della chiusura' => ['19:01', '20:00'],
-    'inizio prima dell’apertura' => ['07:59', '09:00'],
-    'fine dopo la chiusura' => ['19:00', '20:01'],
-    'interamente prima dell’apertura' => ['06:00', '07:00'],
-    'interamente dopo la chiusura' => ['21:00', '22:00'],
-    'inizio alla chiusura' => ['20:00', '21:00'],
-    'fine all’apertura' => ['07:00', '08:00'],
-    'attraversamento della mezzanotte' => ['19:00', '08:00'],
-    'intera giornata solare' => ['00:00', '23:59'],
-])->group('assunzioni');
-
-test('Rifiuta intervalli sovrapposti a una prenotazione dalle 10 alle 12', function (
-    int $idDocente,
-    int $idAula,
-    string $inizio,
-    string $fine
-) {
-    // Arrange
-    $registro = new PrenotazioneAula();
-
-    $primaRichiesta = creaRichiesta([
-        'oraInizio' => '10:00',
-        'oraFine' => '12:00',
-    ]);
-
-    $id1 = $registro->prenotaAula(...$primaRichiesta);
-    $prima = $registro->elencaPrenotazioni();
-
-    $secondaRichiesta = creaRichiesta([
-        'idDocente' => $idDocente,
-        'idAula' => $idAula,
-        'oraInizio' => $inizio,
-        'oraFine' => $fine,
-    ]);
-
-    // Act
-    $id2 = $registro->prenotaAula(...$secondaRichiesta);
-    $dopo = $registro->elencaPrenotazioni();
-
-    // Assert
-    expect($id1)->toBe(1);
-    expect($id2)->toBe(0);
-    expect($dopo)->toHaveCount(1);
-    expect($dopo)->toBe($prima);
-})->with([
-    'stessa aula e docente diverso' => [2, 1],
-    'stesso docente e aula diversa' => [1, 2],
-    'stessa aula e stesso docente' => [1, 1],
-])->with([
-    'intervallo identico' => ['10:00', '12:00'],
-    'sovrapposizione iniziale' => ['09:00', '11:00'],
-    'sovrapposizione finale' => ['11:00', '13:00'],
-    'intervallo completamente interno' => ['10:30', '11:30'],
-    'intervallo completamente contenente' => ['09:00', '13:00'],
-    'stesso inizio e fine precedente' => ['10:00', '11:00'],
-    'stesso inizio e fine successiva' => ['10:00', '13:00'],
-    'stessa fine e inizio successivo' => ['11:00', '12:00'],
-    'stessa fine e inizio precedente' => ['09:00', '12:00'],
-    'sovrapposizione iniziale di un minuto' => ['09:00', '10:01'],
-    'sovrapposizione finale di un minuto' => ['11:59', '13:00'],
-])->group('assunzioni');
-
-test('Accetta intervalli senza sovrapposizioni rispetto alla fascia dalle 10 alle 12', function (
-    int $idDocente,
-    int $idAula,
-    string $inizio,
-    string $fine
-) {
-    // Arrange
-    $registro = new PrenotazioneAula();
-
-    $primaRichiesta = creaRichiesta([
-        'oraInizio' => '10:00',
-        'oraFine' => '12:00',
-    ]);
-
-    $id1 = $registro->prenotaAula(...$primaRichiesta);
-
-    $secondaRichiesta = creaRichiesta([
-        'idDocente' => $idDocente,
-        'idAula' => $idAula,
-        'oraInizio' => $inizio,
-        'oraFine' => $fine,
-    ]);
-
-    // Act
-    $id2 = $registro->prenotaAula(...$secondaRichiesta);
-    $prenotazioni = $registro->elencaPrenotazioni();
-
-    // Assert
-    expect($id1)->toBe(1);
-    expect($id2)->toBe(2);
-    expect($prenotazioni)->toHaveCount(2);
-    expect(array_keys($prenotazioni))->toBe([1, 2]);
-})->with([
-    'stessa aula e docente diverso' => [2, 1],
-    'stesso docente e aula diversa' => [1, 2],
-    'stessa aula e stesso docente' => [1, 1],
-])->with([
-    'consecutiva precedente' => ['09:00', '10:00'],
-    'consecutiva successiva' => ['12:00', '13:00'],
-    'completamente precedente' => ['08:00', '09:00'],
-    'completamente successiva' => ['13:00', '14:00'],
-    'un minuto di distanza prima' => ['08:59', '09:59'],
-    'un minuto di distanza dopo' => ['12:01', '13:01'],
-])->group('assunzioni');
-
-test('Verifica le combinazioni di aula docente data e orario', function (
-    int $idDocente,
-    int $idAula,
-    int $giorni,
-    bool $simultanea
-) {
-    // Arrange
-    $registro = new PrenotazioneAula();
-
-    $id1 = $registro->prenotaAula(...creaRichiesta());
-
-    $dati = creaRichiesta([
-        'idDocente' => $idDocente,
-        'idAula' => $idAula,
-        'numeroStudenti' => 5,
-        'data' => date('Y-m-d', strtotime("+$giorni days")),
-        'oraInizio' => $simultanea ? '10:00' : '14:00',
-        'oraFine' => $simultanea ? '11:00' : '15:00',
-    ]);
-
-    $conflitto = $giorni === 1
-        && $simultanea
-        && ($idDocente === 1 || $idAula === 1);
-
-    $idAtteso = $conflitto ? 0 : 2;
-    $quantitaAttesa = $conflitto ? 1 : 2;
-
-    // Act
-    $id2 = $registro->prenotaAula(...$dati);
-    $prenotazioni = $registro->elencaPrenotazioni();
-
-    // Assert
-    expect($id1)->toBe(1);
-    expect($id2)->toBe($idAtteso);
-    expect($prenotazioni)->toHaveCount($quantitaAttesa);
-})->with([
-    'stesso docente' => 1,
-    'docente diverso' => 2,
-])->with([
-    'stessa aula' => 1,
-    'aula diversa' => 2,
-])->with([
-    'stessa data' => 1,
-    'data diversa' => 2,
-])->with([
-    'stesso orario' => true,
-    'orario diverso' => false,
-])->group('assunzioni');
-
-test('Non permette di condividere la stessa aula anche quando rimangono posti disponibili', function () {
-    // Arrange
-    $registro = new PrenotazioneAula();
-
-    $primaRichiesta = creaRichiesta([
-        'idDocente' => 1,
-        'idAula' => 4,
-        'numeroStudenti' => 10,
-    ]);
-
-    $secondaRichiesta = creaRichiesta([
-        'idDocente' => 2,
-        'idAula' => 4,
-        'numeroStudenti' => 10,
-    ]);
-
-    $id1 = $registro->prenotaAula(...$primaRichiesta);
-
-    // Act
-    $id2 = $registro->prenotaAula(...$secondaRichiesta);
-
-    // Assert
-    expect($id1)->toBe(1);
-    expect($id2)->toBe(0);
-    expect($registro->elencaPrenotazioni())->toHaveCount(1);
-})->group('assunzioni');
-
-test('Verifica i conflitti con più prenotazioni inserite fuori ordine cronologico', function (
+test('Controlla apertura e multipli positivi di 60 minuti', function (
     string $inizio,
     string $fine,
-    int $idAtteso
+    int $atteso
 ) {
     // Arrange
-    $registro = new PrenotazioneAula();
+    $r = new PrenotazioneAula();
 
-    $id1 = $registro->prenotaAula(...creaRichiesta([
-        'oraInizio' => '12:00',
-        'oraFine' => '13:00',
-    ]));
-
-    $id2 = $registro->prenotaAula(...creaRichiesta([
-        'oraInizio' => '08:00',
-        'oraFine' => '09:00',
-    ]));
-
-    $id3 = $registro->prenotaAula(...creaRichiesta([
-        'oraInizio' => '10:00',
-        'oraFine' => '11:00',
-    ]));
-
-    $prima = $registro->elencaPrenotazioni();
-
-    $dati = creaRichiesta([
+    $dati = richiesta(1, [
         'oraInizio' => $inizio,
         'oraFine' => $fine,
+    ]);
+
+    // Act
+    $id = $r->prenotaAula(...$dati);
+
+    $dopo = $r->elencaPrenotazioni();
+
+    $prossimo = $r->prenotaAula(...richiesta(2));
+
+    // Assert
+    expect($id)->toBe($atteso);
+
+    verificaRegistro(
+        $dopo,
+        $atteso ? [1 => $dati] : []
+    );
+
+    expect($prossimo)->toBe($atteso + 1);
+})->with([
+    ['08:00', '09:00', 1],
+    ['08:15', '10:15', 1],
+    ['10:30', '13:30', 1],
+    ['08:00', '20:00', 1],
+    ['19:00', '20:00', 1],
+    ['10:17', '11:17', 1],
+    ['09:59', '10:59', 1],
+    ['08:01', '19:01', 1],
+    ['09:15', '17:15', 1],
+
+    ['08:00', '08:59', 0],
+    ['08:00', '09:01', 0],
+    ['09:00', '10:30', 0],
+    ['19:30', '20:30', 0],
+    ['10:17', '11:18', 0],
+    ['10:17', '11:43', 0],
+    ['09:15', '17:45', 0],
+    ['08:01', '19:59', 0],
+    ['10:00', '10:00', 0],
+    ['11:00', '10:00', 0],
+    ['10:30', '10:29', 0],
+    ['10:00', '10:01', 0],
+    ['10:00', '10:30', 0],
+    ['10:17', '11:16', 0],
+    ['19:01', '20:00', 0],
+    ['07:59', '08:59', 0],
+    ['19:01', '20:01', 0],
+    ['06:00', '07:00', 0],
+    ['21:00', '22:00', 0],
+    ['20:00', '21:00', 0],
+    ['07:00', '08:00', 0],
+    ['19:00', '08:00', 0],
+    ['00:00', '23:59', 0],
+    ['08:00', '09:59', 0],
+    ['08:00', '10:01', 0],
+    ['08:00', '19:59', 0],
+])->group('assunzioni');
+
+test('Confronta intervalli validi con la fascia 10–12', function (
+    int $docente,
+    int $aula,
+    string $inizio,
+    string $fine,
+    int $atteso
+) {
+    // Arrange
+    $r = new PrenotazioneAula();
+
+    $a = richiesta(1, [
+        'oraFine' => '12:00',
+    ]);
+
+    $b = richiesta(1, [
+        'idDocente' => $docente,
+        'idAula' => $aula,
+        'oraInizio' => $inizio,
+        'oraFine' => $fine,
+    ]);
+
+    $primo = $r->prenotaAula(...$a);
+
+    // Act
+    $id = $r->prenotaAula(...$b);
+
+    $dopo = $r->elencaPrenotazioni();
+
+    $ok = $r->cancellaPrenotazione(1);
+
+    if ($atteso === 0) {
+        $riprova = $r->prenotaAula(...$b);
+    }
+
+    $vecchio = $r->cancellaPrenotazione(1);
+
+    // Assert
+    expect($primo)->toBe(1);
+    expect($id)->toBe($atteso);
+
+    verificaRegistro(
+        $dopo,
+        $atteso ? [1 => $a, 2 => $b] : [1 => $a]
+    );
+
+    expect($ok)->toBeTrue();
+
+    if ($atteso === 0) {
+        expect($riprova)->toBe(2);
+    }
+
+    expect($vecchio)->toBeFalse();
+
+    verificaRegistro(
+        $r->elencaPrenotazioni(),
+        [2 => $b]
+    );
+})->with([
+    [2, 1],
+    [1, 2],
+    [1, 1],
+])->with([
+    ['10:00', '12:00', 0],
+    ['09:00', '11:00', 0],
+    ['11:00', '13:00', 0],
+    ['10:30', '11:30', 0],
+    ['09:00', '13:00', 0],
+    ['10:00', '11:00', 0],
+    ['10:00', '13:00', 0],
+    ['11:00', '12:00', 0],
+    ['09:00', '12:00', 0],
+    ['09:01', '10:01', 0],
+    ['11:59', '12:59', 0],
+
+    ['09:00', '10:00', 2],
+    ['12:00', '13:00', 2],
+    ['08:00', '09:00', 2],
+    ['13:00', '14:00', 2],
+    ['08:59', '09:59', 2],
+    ['12:01', '13:01', 2],
+])->group('assunzioni');
+
+test('Combina docente, aula, giorno e orario', function (
+    int $docente,
+    int $aula,
+    int $giorno,
+    int $ora
+) {
+    // Arrange
+    $r = new PrenotazioneAula();
+
+    $a = richiesta();
+
+    $b = richiesta($giorno, [
+        'idDocente' => $docente,
+        'idAula' => $aula,
+        'numeroStudenti' => 5,
+        'oraInizio' => "$ora:00",
+        'oraFine' => ($ora + 1) . ':00',
+    ]);
+
+    $primo = $r->prenotaAula(...$a);
+
+    $conflitto = $giorno === 1
+        && $ora === 10
+        && ($docente === 1 || $aula === 1);
+
+    // Act
+    $id = $r->prenotaAula(...$b);
+
+    // Assert
+    expect($primo)->toBe(1);
+
+    expect($id)->toBe($conflitto ? 0 : 2);
+
+    verificaRegistro(
+        $r->elencaPrenotazioni(),
+        $conflitto
+            ? [1 => $a]
+            : [1 => $a, 2 => $b]
+    );
+})->with([
+    1,
+    2,
+])->with([
+    1,
+    2,
+])->with([
+    1,
+    2,
+])->with([
+    10,
+    14,
+])->group('assunzioni');
+
+test('Cerca conflitti in tutto il registro fuori ordine', function (
+    string $inizio,
+    string $fine,
+    int $atteso
+) {
+    // Arrange
+    $r = new PrenotazioneAula();
+
+    $attese = [
+        1 => richiesta(1, [
+            'oraInizio' => '12:00',
+            'oraFine' => '13:00',
+        ]),
+
+        2 => richiesta(1, [
+            'oraInizio' => '08:00',
+            'oraFine' => '09:00',
+        ]),
+
+        3 => richiesta(),
+    ];
+
+    $ids = [];
+
+    foreach ($attese as $dati) {
+        $ids[] = $r->prenotaAula(...$dati);
+    }
+
+    $nuova = richiesta(1, [
         'idDocente' => 2,
+        'oraInizio' => $inizio,
+        'oraFine' => $fine,
     ]);
 
     // Act
-    $id4 = $registro->prenotaAula(...$dati);
-    $dopo = $registro->elencaPrenotazioni();
+    $id = $r->prenotaAula(...$nuova);
 
     // Assert
-    expect([$id1, $id2, $id3])->toBe([1, 2, 3]);
-    expect($id4)->toBe($idAtteso);
+    expect($ids)->toBe([1, 2, 3]);
+    expect($id)->toBe($atteso);
 
-    if ($idAtteso === 0) {
-        expect($dopo)->toBe($prima);
-    } else {
-        expect($dopo)->toHaveCount(4);
-        expect($dopo)->toHaveKey(4);
-    }
-})->with([
-    'conflitto con la prima' => ['12:00', '13:00', 0],
-    'conflitto con la seconda' => ['08:00', '09:00', 0],
-    'conflitto con la terza' => ['10:00', '11:00', 0],
-    'primo intervallo libero' => ['09:00', '10:00', 4],
-    'secondo intervallo libero' => ['11:00', '12:00', 4],
-    'conflitto con due prenotazioni iniziali' => ['08:30', '10:30', 0],
-    'conflitto con due prenotazioni finali' => ['10:30', '12:30', 0],
-    'conflitto con tutte le prenotazioni' => ['08:00', '20:00', 0],
-    'conflitto di un minuto' => ['09:00', '10:01', 0],
-])->group('assunzioni');
-
-test('Una richiesta rifiutata non consuma il primo ID disponibile', function (array $modifiche) {
-    // Arrange
-    $registro = new PrenotazioneAula();
-
-    $richiestaErrata = creaRichiesta($modifiche);
-    $richiestaValida = creaRichiesta();
-
-    // Act
-    $idRifiutato = $registro->prenotaAula(...$richiestaErrata);
-    $dopoRifiuto = $registro->elencaPrenotazioni();
-
-    $idValido = $registro->prenotaAula(...$richiestaValida);
-    $prenotazioni = $registro->elencaPrenotazioni();
-
-    // Assert
-    expect($idRifiutato)->toBe(0);
-    expect($dopoRifiuto)->toBe([]);
-    expect($idValido)->toBe(1);
-    expect($prenotazioni)->toHaveCount(1);
-    expect($prenotazioni)->toHaveKey(1);
-})->with([
-    'docente inesistente' => [['idDocente' => 999]],
-    'aula inesistente' => [['idAula' => 999]],
-    'capienza superata' => [['numeroStudenti' => 21]],
-    'studenti negativi' => [['numeroStudenti' => -1]],
-    'zero studenti' => [['numeroStudenti' => 0]],
-    'data errata' => [['data' => 'data-errata']],
-    'data passata' => [['data' => date('Y-m-d', strtotime('yesterday'))]],
-    'ora iniziale errata' => [['oraInizio' => '25:00']],
-    'ora finale errata' => [['oraFine' => '10:99']],
-    'durata insufficiente' => [['oraFine' => '10:30']],
-    'più errori contemporaneamente' => [[
-        'idDocente' => -1,
-        'idAula' => 0,
-        'numeroStudenti' => -10,
-        'data' => '',
-    ]],
-])->group('assunzioni');
-
-test('Una prenotazione rifiutata non modifica le prenotazioni esistenti', function (
-    array $modifiche
-) {
-    // Arrange
-    $registro = new PrenotazioneAula();
-
-    $id1 = $registro->prenotaAula(...creaRichiesta());
-
-    $prima = $registro->elencaPrenotazioni();
-
-    $richiestaErrata = creaRichiesta(array_replace([
-        'data' => date('Y-m-d', strtotime('+2 days')),
-    ], $modifiche));
-
-    $richiestaValida = creaRichiesta([
-        'data' => date('Y-m-d', strtotime('+3 days')),
-    ]);
-
-    // Act
-    $idRifiutato = $registro->prenotaAula(...$richiestaErrata);
-    $dopoRifiuto = $registro->elencaPrenotazioni();
-
-    $id2 = $registro->prenotaAula(...$richiestaValida);
-
-    // Assert
-    expect($id1)->toBe(1);
-    expect($idRifiutato)->toBe(0);
-    expect($dopoRifiuto)->toBe($prima);
-    expect($id2)->toBe(2);
-    expect($registro->elencaPrenotazioni())->toHaveCount(2);
-})->with([
-    'docente inesistente' => [['idDocente' => 999]],
-    'aula inesistente' => [['idAula' => 999]],
-    'capienza superata' => [['numeroStudenti' => 21]],
-    'numero studenti negativo' => [['numeroStudenti' => -1]],
-    'data inesistente' => [['data' => '9999-02-30']],
-    'orario inesistente' => [['oraInizio' => '99:99']],
-    'durata insufficiente' => [['oraFine' => '10:30']],
-])->group('assunzioni');
-
-test('Numerosi rifiuti consecutivi non modificano il contatore', function () {
-    // Arrange
-    $registro = new PrenotazioneAula();
-
-    $richiestaErrata = creaRichiesta([
-        'idAula' => 999,
-    ]);
-
-    $richiestaValida = creaRichiesta();
-
-    $rifiuti = [];
-
-    // Act
-    for ($i = 0; $i < 100; $i++) {
-        $rifiuti[] = $registro->prenotaAula(...$richiestaErrata);
+    if ($atteso === 4) {
+        $attese[4] = $nuova;
     }
 
-    $dopoRifiuti = $registro->elencaPrenotazioni();
-
-    $id = $registro->prenotaAula(...$richiestaValida);
-
-    // Assert
-    expect($rifiuti)->toBe(array_fill(0, 100, 0));
-    expect($dopoRifiuti)->toBe([]);
-    expect($id)->toBe(1);
-    expect($registro->elencaPrenotazioni())->toHaveCount(1);
-})->group('assunzioni');
-
-test('Una prenotazione cancellata può essere effettuata nuovamente con un nuovo ID', function () {
-    // Arrange
-    $registro = new PrenotazioneAula();
-
-    $dati = creaRichiesta();
-
-    $id1 = $registro->prenotaAula(...$dati);
-
-    // Act
-    $duplicato = $registro->prenotaAula(...$dati);
-    $cancellata = $registro->cancellaPrenotazione($id1);
-
-    $id2 = $registro->prenotaAula(...$dati);
-
-    $vecchiaCancellazione = $registro->cancellaPrenotazione($id1);
-
-    $prenotazioni = $registro->elencaPrenotazioni();
-
-    // Assert
-    expect($id1)->toBe(1);
-    expect($duplicato)->toBe(0);
-    expect($cancellata)->toBeTrue();
-    expect($id2)->toBe(2);
-    expect($vecchiaCancellazione)->toBeFalse();
-    expect($prenotazioni)->toHaveCount(1);
-    expect($prenotazioni)->not->toHaveKey(1);
-    expect($prenotazioni)->toHaveKey(2);
-})->group('assunzioni');
-
-test('La cancellazione rende nuovamente disponibili aula e docente', function (
-    int $idDocente,
-    int $idAula
-) {
-    // Arrange
-    $registro = new PrenotazioneAula();
-
-    $id1 = $registro->prenotaAula(...creaRichiesta());
-
-    $nuovaRichiesta = creaRichiesta([
-        'idDocente' => $idDocente,
-        'idAula' => $idAula,
-    ]);
-
-    // Act
-    $primaDellaCancellazione = $registro->prenotaAula(...$nuovaRichiesta);
-
-    $cancellata = $registro->cancellaPrenotazione($id1);
-
-    $dopoLaCancellazione = $registro->prenotaAula(...$nuovaRichiesta);
-
-    $prenotazioni = $registro->elencaPrenotazioni();
-
-    // Assert
-    expect($id1)->toBe(1);
-    expect($primaDellaCancellazione)->toBe(0);
-    expect($cancellata)->toBeTrue();
-    expect($dopoLaCancellazione)->toBe(2);
-    expect($prenotazioni)->toHaveCount(1);
-    expect($prenotazioni)->toHaveKey(2);
-    expect($prenotazioni[2]['idDocente'])->toBe($idDocente);
-    expect($prenotazioni[2]['idAula'])->toBe($idAula);
+    verificaRegistro(
+        $r->elencaPrenotazioni(),
+        $attese
+    );
 })->with([
-    'stessa aula e docente diverso' => [2, 1],
-    'stesso docente e aula diversa' => [1, 2],
-    'stessa aula e stesso docente' => [1, 1],
+    ['12:00', '13:00', 0],
+    ['08:00', '09:00', 0],
+    ['10:00', '11:00', 0],
+    ['09:00', '10:00', 4],
+    ['11:00', '12:00', 4],
+    ['08:30', '10:30', 0],
+    ['10:30', '12:30', 0],
+    ['08:00', '20:00', 0],
+    ['09:01', '10:01', 0],
 ])->group('assunzioni');
 
-test('Liberare la fascia centrale lascia protette le due prenotazioni adiacenti', function () {
+test('Liberare la fascia centrale protegge entrambe le adiacenti', function () {
     // Arrange
-    $registro = new PrenotazioneAula();
+    $r = new PrenotazioneAula();
 
-    $id1 = $registro->prenotaAula(...creaRichiesta([
+    $a = richiesta(1, [
         'oraInizio' => '09:00',
         'oraFine' => '10:00',
-    ]));
+    ]);
 
-    $id2 = $registro->prenotaAula(...creaRichiesta([
-        'oraInizio' => '10:00',
-        'oraFine' => '11:00',
-    ]));
+    $b = richiesta();
 
-    $id3 = $registro->prenotaAula(...creaRichiesta([
+    $c = richiesta(1, [
         'oraInizio' => '11:00',
         'oraFine' => '12:00',
-    ]));
+    ]);
+
+    $ids = [
+        $r->prenotaAula(...$a),
+        $r->prenotaAula(...$b),
+        $r->prenotaAula(...$c),
+    ];
 
     // Act
-    $cancellata = $registro->cancellaPrenotazione($id2);
+    $ok = $r->cancellaPrenotazione(2);
 
-    $conflittoPrecedente = $registro->prenotaAula(...creaRichiesta([
+    $x = $r->prenotaAula(...richiesta(1, [
         'oraInizio' => '09:59',
-        'oraFine' => '11:00',
+        'oraFine' => '10:59',
     ]));
 
-    $conflittoSuccessivo = $registro->prenotaAula(...creaRichiesta([
-        'oraInizio' => '10:00',
+    $y = $r->prenotaAula(...richiesta(1, [
+        'oraInizio' => '10:01',
         'oraFine' => '11:01',
     ]));
 
-    $nuovoId = $registro->prenotaAula(...creaRichiesta([
-        'oraInizio' => '10:00',
-        'oraFine' => '11:00',
-    ]));
+    $z = $r->prenotaAula(...$b);
 
-    $vecchiaCancellazione = $registro->cancellaPrenotazione($id2);
-
-    $prenotazioni = $registro->elencaPrenotazioni();
+    $bis = $r->cancellaPrenotazione(2);
 
     // Assert
-    expect([$id1, $id2, $id3])->toBe([1, 2, 3]);
-    expect($cancellata)->toBeTrue();
-    expect($conflittoPrecedente)->toBe(0);
-    expect($conflittoSuccessivo)->toBe(0);
-    expect($nuovoId)->toBe(4);
-    expect($vecchiaCancellazione)->toBeFalse();
-    expect($prenotazioni)->toHaveCount(3);
-    expect(array_keys($prenotazioni))->toBe([1, 3, 4]);
+    expect($ids)->toBe([1, 2, 3]);
+
+    expect([
+        $ok,
+        $x,
+        $y,
+        $z,
+        $bis,
+    ])->toBe([true, 0, 0, 4, false]);
+
+    verificaRegistro(
+        $r->elencaPrenotazioni(),
+        [
+            1 => $a,
+            3 => $c,
+            4 => $b,
+        ]
+    );
 })->group('assunzioni');
+
+test('I rifiuti ripetuti lasciano dati e ID invariati', function (
+    array $errori,
+    int $n
+) {
+    // Arrange
+    $r = new PrenotazioneAula();
+
+    $attese = [];
+    $esiti = [];
+
+    if ($n === 1) {
+        $attese[1] = richiesta(3);
+
+        $primo = $r->prenotaAula(...$attese[1]);
+    }
+
+    $errata = richiesta(1, $errori);
+
+    // Act
+    for ($i = 0; $i < 100; $i++) {
+        $esiti[] = $r->prenotaAula(...$errata);
+    }
+
+    $dopo = $r->elencaPrenotazioni();
+
+    $id = $r->prenotaAula(...richiesta());
+
+    // Assert
+    if ($n === 1) {
+        expect($primo)->toBe(1);
+    }
+
+    expect($esiti)->toBe(
+        array_fill(0, 100, 0)
+    );
+
+    verificaRegistro($dopo, $attese);
+
+    expect($id)->toBe($n + 1);
+
+    verificaRegistro(
+        $r->elencaPrenotazioni(),
+        $attese + [
+            ($n + 1) => richiesta(),
+        ]
+    );
+})->with([
+    [['idDocente' => 999]],
+    [['idAula' => 999]],
+    [['numeroStudenti' => 21]],
+    [['numeroStudenti' => -1]],
+    [['numeroStudenti' => 0]],
+    [['data' => '9999-02-30']],
+    [['data' => richiesta(-1)['data']]],
+    [['oraInizio' => '25:00']],
+    [['oraFine' => '10:99']],
+    [['oraFine' => '10:30']],
+    [['oraFine' => '11:01']],
+    [[
+        'idDocente' => -1,
+        'idAula' => 0,
+        'data' => '',
+    ]],
+])->with([
+    0,
+    1,
+])->group('assunzioni');
+
+function verificaSequenza(PrenotazioneAula $r, iterable $passi): void
+{
+    $attese = [];
+    $numero = 0;
+
+    foreach ($passi as [$input, $atteso]) {
+        // Arrange
+        $numero++;
+        $prenota = is_array($input);
+
+        // Act
+        $esito = $prenota
+            ? $r->prenotaAula(...$input)
+            : $r->cancellaPrenotazione($input);
+
+        $registro = $r->elencaPrenotazioni();
+
+        // Assert
+        if ($prenota && $atteso > 0) {
+            $attese[$atteso] = $input;
+        } elseif (!$prenota && $atteso === true) {
+            unset($attese[$input]);
+        }
+
+        try {
+            expect($esito)->toBe($atteso);
+
+            verificaRegistro($registro, $attese);
+        } catch (PHPUnit\Framework\AssertionFailedError $e) {
+            throw new PHPUnit\Framework\AssertionFailedError(
+                "Passo $numero " . json_encode($input)
+                . "\n" . $e->getMessage()
+            );
+        }
+    }
+}
+
+test('Svuota e riempie nuovamente il registro', function (string $modo) {
+    // Arrange
+    $r = new PrenotazioneAula();
+
+    $passi = [];
+
+    foreach (range(1, 100) as $i) {
+        $passi[] = [richiesta($i), $i];
+    }
+
+    $rimossi = match ($modo) {
+        'pari' => range(2, 100, 2),
+        'uno rimasto' => array_diff(range(1, 100), [57]),
+        default => range(1, 100),
+    };
+
+    foreach ($rimossi as $id) {
+        $passi[] = [$id, true];
+    }
+
+    $ultimo = 100;
+
+    foreach ($rimossi as $id) {
+        $passi[] = [richiesta($id), ++$ultimo];
+    }
+
+    $passi[] = [richiesta(101), 0];
+
+    // Act e Assert per ogni passo
+    verificaSequenza($r, $passi);
+})->with([
+    'tutti',
+    'pari',
+    'uno rimasto',
+])->group('stress');
+
+test('Mille cicli sulla stessa fascia', function () {
+    // Arrange
+    $r = new PrenotazioneAula();
+
+    $dati = richiesta();
+
+    $passi = [];
+
+    for ($i = 1; $i <= 1000; $i++) {
+        $passi[] = [$dati, $i];
+        $passi[] = [$i, true];
+    }
+
+    // Act e Assert per ogni passo
+    verificaSequenza($r, $passi);
+})->group('stress');
+
+test('Tre registri alternati e due pieni restano indipendenti', function () {
+    // Arrange
+    $a = new PrenotazioneAula();
+    $b = new PrenotazioneAula();
+    $c = new PrenotazioneAula();
+
+    $attese = [];
+    $esiti = [];
+
+    // Act
+    for ($i = 1; $i <= 100; $i++) {
+        $d = richiesta($i);
+
+        $attese[$i] = $d;
+
+        $esiti[] = [
+            $a->prenotaAula(...$d),
+            $b->prenotaAula(...$d),
+            $c->prenotaAula(...$d),
+            $c->cancellaPrenotazione($i),
+        ];
+    }
+
+    $ok = $a->cancellaPrenotazione(50);
+
+    $id = $c->prenotaAula(...richiesta(50));
+
+    // Assert
+    foreach ($esiti as $k => $esito) {
+        expect($esito)->toBe([
+            $k + 1,
+            $k + 1,
+            $k + 1,
+            true,
+        ]);
+    }
+
+    expect($ok)->toBeTrue();
+    expect($id)->toBe(101);
+
+    verificaRegistro(
+        $b->elencaPrenotazioni(),
+        $attese
+    );
+
+    verificaRegistro(
+        $c->elencaPrenotazioni(),
+        [101 => $attese[50]]
+    );
+
+    unset($attese[50]);
+
+    verificaRegistro(
+        $a->elencaPrenotazioni(),
+        $attese
+    );
+})->group('stress');
+
+test('Occupa dodici ore consecutive e riapre solo la fascia centrale', function (
+    int $gruppi,
+    bool $inverso
+) {
+    // Arrange
+    $r = new PrenotazioneAula();
+
+    $ore = $inverso
+        ? range(19, 8)
+        : range(8, 19);
+
+    $passi = [];
+
+    $id = 0;
+
+    foreach ($ore as $ora) {
+        for ($g = 1; $g <= $gruppi; $g++) {
+            $d = richiesta(1, [
+                'idDocente' => $g,
+                'idAula' => $g,
+                'oraInizio' => sprintf('%02d:00', $ora),
+                'oraFine' => sprintf('%02d:00', $ora + 1),
+            ]);
+
+            $passi[] = [$d, ++$id];
+
+            if ($ora === 13 && $g === 1) {
+                $centrale = $id;
+                $fascia = $d;
+            }
+        }
+    }
+
+    $passi[] = [
+        richiesta(1, [
+            'oraInizio' => '13:30',
+            'oraFine' => '14:30',
+        ]),
+        0,
+    ];
+
+    $passi[] = [$centrale, true];
+
+    $passi[] = [$fascia, $id + 1];
+
+    // Act e Assert per ogni passo
+    verificaSequenza($r, $passi);
+})->with([
+    1,
+    3,
+])->with([
+    false,
+    true,
+])->group('stress');
+
+test('Tre docenti impegnati tutto il giorno non possono usare la quarta aula', function () {
+    // Arrange
+    $r = new PrenotazioneAula();
+
+    $giornata = [
+        'oraInizio' => '08:00',
+        'oraFine' => '20:00',
+    ];
+
+    $passi = [];
+
+    foreach ([1, 2, 3] as $i) {
+        $passi[] = [
+            richiesta(1, $giornata + [
+                'idDocente' => $i,
+                'idAula' => $i,
+            ]),
+            $i,
+        ];
+    }
+
+    foreach ([1, 2, 3] as $i) {
+        $passi[] = [
+            richiesta(1, [
+                'idDocente' => $i,
+                'idAula' => 4,
+            ]),
+            0,
+        ];
+    }
+
+    $passi[] = [2, true];
+
+    $passi[] = [
+        richiesta(1, [
+            'idDocente' => 2,
+            'idAula' => 4,
+        ]),
+        4,
+    ];
+
+    // Act e Assert per ogni passo
+    verificaSequenza($r, $passi);
+})->group('stress');
+
+test('Distingue un minuto di conflitto, contiguità e distanza', function (
+    int $minuti,
+    int $atteso
+) {
+    // Arrange
+    $r = new PrenotazioneAula();
+
+    $a = richiesta(1, [
+        'oraInizio' => '10:17',
+        'oraFine' => '11:17',
+    ]);
+
+    $b = richiesta(1, [
+        'oraInizio' => "11:$minuti",
+        'oraFine' => "12:$minuti",
+    ]);
+
+    $passi = [
+        [$a, 1],
+        [$b, $atteso],
+    ];
+
+    // Act e Assert per ogni passo
+    verificaSequenza($r, $passi);
+})->with([
+    [16, 0],
+    [17, 2],
+    [18, 2],
+])->group('stress');
+
+test('Occorre eliminare entrambi i conflitti', function (int $primo) {
+    // Arrange
+    $r = new PrenotazioneAula();
+
+    $a = richiesta(1, [
+        'idDocente' => 1,
+        'idAula' => 1,
+        'oraFine' => '12:00',
+    ]);
+
+    $b = richiesta(1, [
+        'idDocente' => 2,
+        'idAula' => 2,
+        'oraFine' => '12:00',
+    ]);
+
+    $c = richiesta(1, [
+        'idDocente' => 1,
+        'idAula' => 2,
+        'oraFine' => '12:00',
+    ]);
+
+    $passi = [
+        [$a, 1],
+        [$b, 2],
+        [$c, 0],
+        [$primo, true],
+        [$c, 0],
+        [3 - $primo, true],
+        [$c, 3],
+    ];
+
+    // Act e Assert per ogni passo
+    verificaSequenza($r, $passi);
+})->with([
+    1,
+    2,
+])->group('stress');
+
+test('Trova il solo conflitto alla posizione 99 prima della saturazione', function () {
+    // Arrange
+    $r = new PrenotazioneAula();
+
+    $passi = [];
+
+    foreach (range(1, 99) as $i) {
+        $passi[] = [richiesta($i), $i];
+    }
+
+    $giornata = richiesta(99, [
+        'idDocente' => 2,
+        'oraInizio' => '08:00',
+        'oraFine' => '20:00',
+    ]);
+
+    $passi[] = [$giornata, 0];
+
+    $passi[] = [99, true];
+
+    $passi[] = [$giornata, 100];
+
+    // Act e Assert per ogni passo
+    verificaSequenza($r, $passi);
+})->group('stress');
+
+test('Verifica la regola degli anni secolari', function (
+    int $anno,
+    int $atteso
+) {
+    // Arrange
+    $r = new PrenotazioneAula();
+
+    $d = richiesta(1, [
+        'data' => "$anno-02-29",
+    ]);
+
+    // Act
+    $id = $r->prenotaAula(...$d);
+
+    // Assert
+    expect($id)->toBe($atteso);
+
+    verificaRegistro(
+        $r->elencaPrenotazioni(),
+        $atteso ? [1 => $d] : []
+    );
+})->with([
+    [2100, 0],
+    [2200, 0],
+    [2400, 1],
+])->group('stress');
+
+test('Distingue date e gestisce i cambi di ora a Roma', function (
+    string $caso
+) {
+    // Arrange
+    $r = new PrenotazioneAula();
+
+    $anno = (int) oraRoma()->format('Y') + 1;
+
+    $annoDopo = $anno + 1;
+
+    $date = match ($caso) {
+        'capodanno' => [
+            "$anno-12-31",
+            "$annoDopo-01-01",
+        ],
+
+        'anni' => [
+            "$anno-05-10",
+            "$annoDopo-05-10",
+        ],
+
+        'mesi' => [
+            "$anno-05-10",
+            "$anno-06-10",
+        ],
+
+        default => [
+            oraRoma()
+                ->modify("last Sunday of $caso $anno")
+                ->format('Y-m-d'),
+        ],
+    };
+
+    $passi = [];
+
+    foreach ($date as $k => $data) {
+        $passi[] = [
+            richiesta(1, [
+                'data' => $data,
+                'oraInizio' => '08:00',
+                'oraFine' => '20:00',
+            ]),
+            $k + 1,
+        ];
+    }
+
+    // Act e Assert per ogni passo
+    verificaSequenza($r, $passi);
+})->with([
+    'capodanno',
+    'anni',
+    'mesi',
+    'March',
+    'October',
+])->group('stress');
+
+test('Rifiuta input lunghi, caratteri invisibili e cifre non ASCII', function (
+    string $campo,
+    string $caso
+) {
+    // Arrange
+    $r = new PrenotazioneAula();
+
+    $d = richiesta();
+
+    $v = $d[$campo];
+
+    $d[$campo] = match ($caso) {
+        'lungo' => str_pad($v, 10000, '0'),
+
+        'tab' => $v . "\t",
+
+        'invisibile' => $v . "\u{200B}",
+
+        'cifre' => strtr($v, [
+            '0' => '０',
+            '1' => '１',
+            '2' => '２',
+        ]),
+    };
+
+    $passi = [
+        [$d, 0],
+        [richiesta(), 1],
+    ];
+
+    // Act e Assert per ogni passo
+    verificaSequenza($r, $passi);
+})->with([
+    'data',
+    'oraInizio',
+    'oraFine',
+])->with([
+    'lungo',
+    'tab',
+    'invisibile',
+    'cifre',
+])->group('stress');
+
+test('Le modifiche locali non alterano il registro', function (
+    string $origine
+) {
+    // Arrange
+    $r = new PrenotazioneAula();
+
+    $d = richiesta();
+
+    $originale = $d;
+
+    $id = $r->prenotaAula(...$d);
+
+    // Act
+    if ($origine === 'elenco') {
+        $copia = $r->elencaPrenotazioni();
+
+        $copia[1]['numeroStudenti'] = 999;
+
+        unset($copia[1]);
+    } else {
+        $d['numeroStudenti'] = 999;
+    }
+
+    // Assert
+    expect($id)->toBe(1);
+
+    verificaRegistro(
+        $r->elencaPrenotazioni(),
+        [1 => $originale]
+    );
+})->with([
+    'elenco',
+    'richiesta',
+])->group('stress');
+
+test('Mille rifiuti e correzione progressiva non consumano ID', function () {
+    // Arrange
+    $r = new PrenotazioneAula();
+
+    $d = richiesta();
+
+    $passi = [
+        [$d, 1],
+        ...array_fill(0, 1000, [$d, 0]),
+    ];
+
+    $errori = [
+        'idDocente' => 0,
+        'idAula' => 0,
+        'data' => '',
+        'oraFine' => '11:30',
+        'numeroStudenti' => 0,
+    ];
+
+    while ($errori) {
+        $passi[] = [
+            richiesta(2, $errori),
+            0,
+        ];
+
+        array_shift($errori);
+    }
+
+    $passi[] = [richiesta(2), 2];
+
+    // Act e Assert per ogni passo
+    verificaSequenza($r, $passi);
+})->group('stress');
+
+test('Simula mille operazioni riproducibili', function () {
+    // Arrange
+    $r = new PrenotazioneAula();
+
+    $caso = new Random\Randomizer(
+        new Random\Engine\Mt19937(2027)
+    );
+
+    $passi = [];
+    $attivi = [];
+
+    $prossimo = 1;
+
+    $base = oraRoma()->modify('tomorrow');
+
+    $posti = [
+        1 => 20,
+        2 => 30,
+        3 => 15,
+        4 => 100,
+    ];
+
+    for ($i = 1; $i <= 1000; $i++) {
+        $azione = $caso->getInt(1, 10);
+
+        if ($azione <= 2 && $attivi) {
+            $id = $caso->pickArrayKeys($attivi, 1)[0];
+
+            $passi[] = [$id, true];
+
+            unset($attivi[$id]);
+
+            continue;
+        }
+
+        if ($azione === 3) {
+            $passi[] = [$prossimo + $i, false];
+
+            continue;
+        }
+
+        $aula = $caso->getInt(1, 4);
+
+        $ora = $caso->getInt(8, 18);
+
+        $min = $caso->getInt(0, 59);
+
+        $giorni = $caso->getInt(0, 3);
+
+        $d = richiesta(1, [
+            'data' => $base
+                ->modify("+$giorni days")
+                ->format('Y-m-d'),
+
+            'idAula' => $aula,
+
+            'idDocente' => $caso->getInt(1, 3),
+
+            'oraInizio' => sprintf(
+                '%02d:%02d',
+                $ora,
+                $min
+            ),
+
+            'oraFine' => sprintf(
+                '%02d:%02d',
+                $ora + 1,
+                $min
+            ),
+
+            'numeroStudenti' => $caso->getInt(
+                1,
+                $posti[$aula]
+            ),
+        ]);
+
+        if ($azione === 4) {
+            $d['numeroStudenti'] = $posti[$aula] + 1;
+
+            $passi[] = [$d, 0];
+
+            continue;
+        }
+
+        if ($azione === 5 && $attivi) {
+            $id = $caso->pickArrayKeys($attivi, 1)[0];
+
+            $d = $attivi[$id];
+        }
+
+        $libera = count($attivi) < 100;
+
+        foreach ($attivi as $p) {
+            if ($p['data'] !== $d['data']) {
+                continue;
+            }
+
+            $stessaRisorsa =
+                $p['idAula'] === $d['idAula']
+                || $p['idDocente'] === $d['idDocente'];
+
+            $inizio = max(
+                $p['oraInizio'],
+                $d['oraInizio']
+            );
+
+            $fine = min(
+                $p['oraFine'],
+                $d['oraFine']
+            );
+
+            if ($stessaRisorsa && $inizio < $fine) {
+                $libera = false;
+
+                break;
+            }
+        }
+
+        $atteso = 0;
+
+        if ($libera) {
+            $atteso = $prossimo++;
+
+            $attivi[$atteso] = $d;
+        }
+
+        $passi[] = [$d, $atteso];
+    }
+
+    // Act e Assert per ogni passo
+    verificaSequenza($r, $passi);
+})->group('stress');
