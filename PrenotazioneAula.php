@@ -102,6 +102,23 @@ class PrenotazioneAula
             return 0;
         }
 
+        // 9.1 Controllo orario di apertura e chiusura della scuola
+        if ($oraInizio < '08:00' || $oraFine > '20:00') {
+            return 0;
+        }
+
+        // 9.2 Controllo durata multipla di 60 minuti
+        if (substr($oraInizio, 3) !== substr($oraFine, 3)) {
+            return 0;
+        }
+
+        // 9.3 Controllo data e ora corrente
+        $adesso = new DateTimeImmutable('now', new DateTimeZone('Europe/Rome'));
+
+        if ($data . ' ' . $oraInizio < $adesso->format('Y-m-d H:i')) {
+            return 0;
+        }
+
         // 10. Controllo delle sovrapposizioni
         foreach ($this->prenotazioni as $prenotazione) {
 
